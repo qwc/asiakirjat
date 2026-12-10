@@ -1052,8 +1052,8 @@ func TestResolveTransitiveGroupsCycle(t *testing.T) {
 }
 
 func TestResolveTransitiveGroupsLimit(t *testing.T) {
-	// Deep chain: group-0 -> group-1 -> ... -> group-99
-	// Should stop at 50 iterations
+	// Deep chain: group-0 -> group-1 -> ... with no end.
+	// Should stop at maxGroupLookups lookups.
 	searchCount := 0
 	mockConn := &mockLDAPConn{
 		searchFunc: func(req *ldap.SearchRequest) (*ldap.SearchResult, error) {
@@ -1071,13 +1071,43 @@ func TestResolveTransitiveGroupsLimit(t *testing.T) {
 	start := "cn=group-0,ou=groups,dc=example,dc=com"
 	result := resolveTransitiveGroups(mockConn, []string{start}, "", testLogger())
 
-	if searchCount > 50 {
-		t.Errorf("expected at most 50 LDAP lookups, got %d", searchCount)
+	if searchCount > maxGroupLookups {
+		t.Errorf("expected at most %d LDAP lookups, got %d", maxGroupLookups, searchCount)
 	}
-	// Should have start + 50 parents = 51 groups
-	if len(result) != 51 {
-		t.Errorf("expected 51 groups, got %d", len(result))
+	// start + one parent per lookup
+	if len(result) != maxGroupLookups+1 {
+		t.Errorf("expected %d groups, got %d", maxGroupLookups+1, len(result))
 	}
+}
+
+// Issue #167: a user in many groups, whose team group comes late in memberOf,
+// must still resolve the team group's parent. The walk looks up direct groups
+// first, and a limit shared by the whole walk used to run out before it.
+func TestResolveTransitiveGroupsManyDirectGroups(t *testing.T) {
+	var direct []string
+	for i := 0; i < 80; i++ {
+		direct = append(direct, fmt.Sprintf("CN=grp-%02d,OU=Groups,DC=corp,DC=local", i))
+	}
+	team := "CN=team-x,OU=Teams,OU=Groups,DC=corp,DC=local"
+	dept := "CN=dept-y,OU=Departments,OU=Groups,DC=corp,DC=local"
+	direct = append(direct, team)
+
+	conn := &mockLDAPConn{searchFunc: func(req *ldap.SearchRequest) (*ldap.SearchResult, error) {
+		if strings.EqualFold(req.BaseDN, team) {
+			return &ldap.SearchResult{Entries: []*ldap.Entry{
+				ldap.NewEntry(team, map[string][]string{"memberOf": {dept}}),
+			}}, nil
+		}
+		return &ldap.SearchResult{Entries: []*ldap.Entry{ldap.NewEntry(req.BaseDN, nil)}}, nil
+	}}
+
+	result := resolveTransitiveGroups(conn, direct, "", testLogger())
+	for _, g := range result {
+		if strings.EqualFold(g, dept) {
+			return
+		}
+	}
+	t.Errorf("department group not resolved for a user in %d direct groups", len(direct))
 }
 
 func TestResolveTransitiveGroupsPrefix(t *testing.T) {

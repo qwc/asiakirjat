@@ -386,11 +386,19 @@ func groupCN(dn string) string {
 	return ""
 }
 
+// maxGroupLookups bounds the memberOf walk. It was 50, shared by the whole
+// walk, and the walk looks up a user's direct groups first: a user in more
+// than 50 groups, ordinary in a corporate directory, never had the rest
+// expanded, so a team group listed late never reached its department group
+// (#167). It is a guard against a runaway walk, not a tuning knob, and hitting
+// it is logged.
+const maxGroupLookups = 1000
+
 // resolveTransitiveGroups walks up the memberOf chain for each group to build
 // the full transitive set of group memberships. Only groups whose CN starts with
 // groupPrefix (case-insensitive) are recursed into; if groupPrefix is empty, all
 // groups are followed. Groups outside the prefix still appear in results but
-// their own parent groups are not expanded. Capped at 50 LDAP lookups.
+// their own parent groups are not expanded. Capped at maxGroupLookups lookups.
 func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix string, logger *slog.Logger) []string {
 	visited := make(map[string]bool)
 	queue := make([]string, 0, len(directGroups))
@@ -404,7 +412,8 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 	}
 
 	iterations := 0
-	for i := 0; i < len(queue) && iterations < 50; i++ {
+	i := 0
+	for ; i < len(queue) && iterations < maxGroupLookups; i++ {
 		groupDN := queue[i]
 
 		// Only recurse into groups whose CN matches the prefix
@@ -430,7 +439,10 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 
 		result, err := conn.Search(searchReq)
 		if err != nil {
-			logger.Debug("recursive group lookup failed", "group_dn", groupDN, "error", err)
+			// Not Debug: a group outside the service account's reach (another
+			// domain answering with a referral, an ACL) silently cut its
+			// parents out of the user's groups.
+			logger.Warn("LDAP group lookup failed, its parent groups are not resolved", "group_dn", groupDN, "error", err)
 			continue
 		}
 
@@ -447,6 +459,10 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 		}
 	}
 
+	if i < len(queue) {
+		logger.Warn("LDAP group lookup limit reached, some groups' parents are not resolved",
+			"limit", maxGroupLookups, "unexpanded_groups", len(queue)-i)
+	}
 	return queue
 }
 

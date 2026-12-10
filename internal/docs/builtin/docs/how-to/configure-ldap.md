@@ -78,7 +78,7 @@ auth:
 
 With this configuration, a user who is a direct member of `cn=team-a,ou=groups,dc=example,dc=com` will also match `editor_group` if `team-a` is itself a member of `cn=editors,ou=groups,dc=example,dc=com`.
 
-Recursive resolution is performed while bound as the service account, before the user's password is verified. It is capped at 50 LDAP lookups to prevent runaway traversals.
+Recursive resolution is performed while bound as the service account, before the user's password is verified. It takes one LDAP lookup per group and is capped at 1000 lookups per login to prevent runaway traversals. Reaching the cap, or a group lookup that fails (for example a group in another domain, or one the service account may not read), is logged as a warning, because the parents of those groups are then missing from the user's groups.
 
 ### Limiting Recursion with Group Prefix
 
