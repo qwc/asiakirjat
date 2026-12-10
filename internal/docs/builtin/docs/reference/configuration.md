@@ -74,6 +74,8 @@ Four names in particular do not follow their YAML path — see the table below:
 | `auth.ldap.viewer_group` | `ASIAKIRJAT_LDAP_VIEWER_GROUP` |
 | `auth.ldap.recursive_groups` | `ASIAKIRJAT_LDAP_RECURSIVE_GROUPS` |
 | `auth.ldap.group_prefix` | `ASIAKIRJAT_LDAP_GROUP_PREFIX` |
+| `auth.ldap.recursive_groups_mode` | `ASIAKIRJAT_LDAP_RECURSIVE_GROUPS_MODE` |
+| `auth.ldap.group_base_dn` | `ASIAKIRJAT_LDAP_GROUP_BASE_DN` |
 | `auth.oauth2.enabled` | `ASIAKIRJAT_OAUTH2_ENABLED` |
 | `auth.oauth2.client_id` | `ASIAKIRJAT_OAUTH2_CLIENT_ID` |
 | `auth.oauth2.client_secret` | `ASIAKIRJAT_OAUTH2_CLIENT_SECRET` |
@@ -300,6 +302,8 @@ auth:
     viewer_group: ""
     recursive_groups: false
     group_prefix: ""          # CN prefix filter for recursion (empty = all)
+    recursive_groups_mode: "" # "walk" (default) or "ad" for Active Directory
+    group_base_dn: ""         # where "ad" mode looks for groups (empty = the user's domain)
     project_groups: []
 ```
 
@@ -316,7 +320,9 @@ auth:
 | `editor_group` | LDAP group DN — members get editor role |
 | `viewer_group` | LDAP group DN — members get viewer role |
 | `recursive_groups` | Walk up each group's `memberOf` chain to resolve nested group memberships (default: `false`) |
-| `group_prefix` | Only recurse into groups whose CN (common name) starts with this prefix (case-insensitive). For example, `"team-"` matches `cn=team-a,...` but not `cn=editors,...`. Groups outside the prefix still appear in the user's group list but are not expanded. Empty means all groups are followed. |
+| `group_prefix` | Only recurse into groups whose CN (common name) starts with this prefix (case-insensitive). For example, `"team-"` matches `cn=team-a,...` but not `cn=editors,...`. Groups outside the prefix still appear in the user's group list but are not expanded. Empty means all groups are followed. Not used by the `ad` mode. |
+| `recursive_groups_mode` | How `recursive_groups` resolves nesting. `walk` (default) looks up each group's `memberOf`, one LDAP query per group. `ad` asks Active Directory for every group the user is in, at any depth, in one query; if that query fails, the walk is used instead |
+| `group_base_dn` | Where the `ad` mode searches for groups. Empty means the domain of the user's DN (its `DC=` part) |
 | `project_groups` | List of group-to-project access mappings |
 
 See [Configure LDAP](../how-to/configure-ldap.md) for details.

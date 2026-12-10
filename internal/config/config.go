@@ -95,6 +95,13 @@ type LDAPConfig struct {
 	ViewerGroup     string             `yaml:"viewer_group" env:"ASIAKIRJAT_LDAP_VIEWER_GROUP"`
 	RecursiveGroups bool               `yaml:"recursive_groups" env:"ASIAKIRJAT_LDAP_RECURSIVE_GROUPS"`
 	GroupPrefix     string             `yaml:"group_prefix" env:"ASIAKIRJAT_LDAP_GROUP_PREFIX"`
+	// RecursiveGroupsMode picks how nested groups are resolved: "walk" (the
+	// default) follows memberOf one group at a time, "ad" asks Active
+	// Directory for the whole chain in one query.
+	RecursiveGroupsMode string `yaml:"recursive_groups_mode" env:"ASIAKIRJAT_LDAP_RECURSIVE_GROUPS_MODE"`
+	// GroupBaseDN is where the "ad" mode searches for groups. Empty means the
+	// domain the user's DN is in.
+	GroupBaseDN string `yaml:"group_base_dn" env:"ASIAKIRJAT_LDAP_GROUP_BASE_DN"`
 	ProjectGroups   []AuthGroupMapping `yaml:"project_groups"`
 }
 

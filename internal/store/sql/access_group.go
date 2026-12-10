@@ -140,18 +140,16 @@ func (s *AccessGroupStore) RemoveMember(ctx context.Context, memberID int64) err
 	return nil
 }
 
-// ListGroupsBySubject returns the ids of groups naming this auth-provider
-// group, used by the login sync to work out what a user's memberships resolve
-// to. Matching is case-insensitive, as LDAP DNs and OAuth2 group names arrive
-// with inconsistent casing.
-func (s *AccessGroupStore) ListGroupsBySubject(ctx context.Context, subjectType, identifier string) ([]int64, error) {
-	var ids []int64
-	query := `SELECT group_id FROM access_group_members
-		WHERE subject_type = ? AND LOWER(subject_identifier) = LOWER(?)`
-	if err := s.db.SelectContext(ctx, &ids, s.db.Rebind(query), subjectType, identifier); err != nil {
-		return nil, fmt.Errorf("listing groups by subject: %w", err)
+// ListMembersBySubjectType returns every member naming an auth-provider group
+// of this type, for the login sync to match in Go: LDAP DNs need comparing as
+// DNs, which SQL cannot do.
+func (s *AccessGroupStore) ListMembersBySubjectType(ctx context.Context, subjectType string) ([]database.AccessGroupMember, error) {
+	var members []database.AccessGroupMember
+	query := `SELECT * FROM access_group_members WHERE subject_type = ?`
+	if err := s.db.SelectContext(ctx, &members, s.db.Rebind(query), subjectType); err != nil {
+		return nil, fmt.Errorf("listing access group members by subject type: %w", err)
 	}
-	return ids, nil
+	return members, nil
 }
 
 // ListResolvedForUser returns the group ids a user was resolved into by a

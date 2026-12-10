@@ -147,7 +147,7 @@ func (a *LDAPAuthenticator) Authenticate(ctx context.Context, username, password
 	// Extract group membership while still bound as service account
 	memberOf := entry.GetAttributeValues("memberOf")
 	if a.config.RecursiveGroups {
-		memberOf = resolveTransitiveGroups(conn, memberOf, a.config.GroupPrefix, a.logger)
+		memberOf = a.resolveNestedGroups(conn, userDN, memberOf)
 	}
 	a.logger.Debug("LDAP user groups", "username", username, "memberOf", memberOf)
 
@@ -256,14 +256,14 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
 	for _, g := range memberOf {
-		userGroups[strings.ToLower(g)] = true
+		userGroups[ldapDNKey(g)] = true
 	}
 
 	// Track which projects the user should have access to via LDAP
 	grantedProjects := make(map[int64]string) // project_id -> highest role
 
 	for _, mapping := range mappings {
-		matched := userGroups[strings.ToLower(mapping.GroupIdentifier)]
+		matched := userGroups[ldapDNKey(mapping.GroupIdentifier)]
 		a.logger.Debug("LDAP group mapping check", "username", user.Username, "group", mapping.GroupIdentifier, "project_id", mapping.ProjectID, "role", mapping.Role, "matched", matched)
 		if matched {
 			currentRole := grantedProjects[mapping.ProjectID]
@@ -327,7 +327,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
 	for _, g := range memberOf {
-		userGroups[strings.ToLower(g)] = true
+		userGroups[ldapDNKey(g)] = true
 	}
 
 	// Find the highest role from matching LDAP group rules
@@ -336,7 +336,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 		if rule.SubjectType != "ldap_group" {
 			continue
 		}
-		matched := userGroups[strings.ToLower(rule.SubjectIdentifier)]
+		matched := userGroups[ldapDNKey(rule.SubjectIdentifier)]
 		a.logger.Debug("global access rule check", "username", user.Username, "rule_subject", rule.SubjectIdentifier, "rule_role", rule.Role, "matched", matched)
 		if matched {
 			if roleHigher(rule.Role, bestRole) {
@@ -386,25 +386,34 @@ func groupCN(dn string) string {
 	return ""
 }
 
+// maxGroupLookups bounds the memberOf walk. It was 50, shared by the whole
+// walk, and the walk looks up a user's direct groups first: a user in more
+// than 50 groups, ordinary in a corporate directory, never had the rest
+// expanded, so a team group listed late never reached its department group
+// (#167). It is a guard against a runaway walk, not a tuning knob, and hitting
+// it is logged.
+const maxGroupLookups = 1000
+
 // resolveTransitiveGroups walks up the memberOf chain for each group to build
 // the full transitive set of group memberships. Only groups whose CN starts with
 // groupPrefix (case-insensitive) are recursed into; if groupPrefix is empty, all
 // groups are followed. Groups outside the prefix still appear in results but
-// their own parent groups are not expanded. Capped at 50 LDAP lookups.
+// their own parent groups are not expanded. Capped at maxGroupLookups lookups.
 func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix string, logger *slog.Logger) []string {
 	visited := make(map[string]bool)
 	queue := make([]string, 0, len(directGroups))
 
 	for _, g := range directGroups {
-		lower := strings.ToLower(g)
-		if !visited[lower] {
-			visited[lower] = true
+		key := ldapDNKey(g)
+		if !visited[key] {
+			visited[key] = true
 			queue = append(queue, g)
 		}
 	}
 
 	iterations := 0
-	for i := 0; i < len(queue) && iterations < 50; i++ {
+	i := 0
+	for ; i < len(queue) && iterations < maxGroupLookups; i++ {
 		groupDN := queue[i]
 
 		// Only recurse into groups whose CN matches the prefix
@@ -430,7 +439,10 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 
 		result, err := conn.Search(searchReq)
 		if err != nil {
-			logger.Debug("recursive group lookup failed", "group_dn", groupDN, "error", err)
+			// Not Debug: a group outside the service account's reach (another
+			// domain answering with a referral, an ACL) silently cut its
+			// parents out of the user's groups.
+			logger.Warn("LDAP group lookup failed, its parent groups are not resolved", "group_dn", groupDN, "error", err)
 			continue
 		}
 
@@ -439,14 +451,18 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 		}
 
 		for _, parent := range result.Entries[0].GetAttributeValues("memberOf") {
-			lower := strings.ToLower(parent)
-			if !visited[lower] {
-				visited[lower] = true
+			key := ldapDNKey(parent)
+			if !visited[key] {
+				visited[key] = true
 				queue = append(queue, parent)
 			}
 		}
 	}
 
+	if i < len(queue) {
+		logger.Warn("LDAP group lookup limit reached, some groups' parents are not resolved",
+			"limit", maxGroupLookups, "unexpanded_groups", len(queue)-i)
+	}
 	return queue
 }
 
@@ -474,19 +490,19 @@ func RenderUserFilter(filterTemplate, username string) (string, error) {
 func MapGroupToRole(memberOf []string, adminGroup, editorGroup, viewerGroup string) (string, bool) {
 	// Check for admin group first (highest priority)
 	for _, group := range memberOf {
-		if adminGroup != "" && strings.EqualFold(group, adminGroup) {
+		if adminGroup != "" && ldapDNKey(group) == ldapDNKey(adminGroup) {
 			return "admin", true
 		}
 	}
 	// Check for editor group
 	for _, group := range memberOf {
-		if editorGroup != "" && strings.EqualFold(group, editorGroup) {
+		if editorGroup != "" && ldapDNKey(group) == ldapDNKey(editorGroup) {
 			return "editor", true
 		}
 	}
 	// Check for viewer group
 	for _, group := range memberOf {
-		if viewerGroup != "" && strings.EqualFold(group, viewerGroup) {
+		if viewerGroup != "" && ldapDNKey(group) == ldapDNKey(viewerGroup) {
 			return "viewer", true
 		}
 	}
@@ -513,6 +529,12 @@ func ValidateLDAPConfig(cfg config.LDAPConfig) error {
 	}
 	if cfg.UserFilter == "" {
 		return fmt.Errorf("LDAP user filter is required")
+	}
+	switch cfg.RecursiveGroupsMode {
+	case "", RecursiveGroupsWalk, RecursiveGroupsAD:
+	default:
+		return fmt.Errorf("LDAP recursive_groups_mode must be %q or %q, not %q",
+			RecursiveGroupsWalk, RecursiveGroupsAD, cfg.RecursiveGroupsMode)
 	}
 	return nil
 }

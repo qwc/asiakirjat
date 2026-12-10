@@ -34,22 +34,25 @@ func syncAccessGroupMembership(
 	subjectType string,
 	source string,
 ) error {
-	// Matching is case-insensitive in the store: LDAP DNs and OAuth2 group
-	// names arrive with inconsistent casing.
+	// Matched here rather than in SQL: an LDAP group is the same group however
+	// its DN is written (subjectKey), which a string comparison in the
+	// database cannot tell (#167).
+	members, err := groups.ListMembersBySubjectType(ctx, subjectType)
+	if err != nil {
+		return fmt.Errorf("listing access group members: %w", err)
+	}
+	userGroups := make(map[string]bool, len(providerGroups))
+	for _, g := range providerGroups {
+		userGroups[subjectKey(subjectType, g)] = true
+	}
 	seen := map[int64]bool{}
 	var matched []int64
-	for _, g := range providerGroups {
-		ids, err := groups.ListGroupsBySubject(ctx, subjectType, g)
-		if err != nil {
-			return fmt.Errorf("resolving access groups for %q: %w", g, err)
+	for _, m := range members {
+		if seen[m.GroupID] || !userGroups[subjectKey(subjectType, m.SubjectIdentifier)] {
+			continue
 		}
-		for _, id := range ids {
-			if seen[id] {
-				continue
-			}
-			seen[id] = true
-			matched = append(matched, id)
-		}
+		seen[m.GroupID] = true
+		matched = append(matched, m.GroupID)
 	}
 
 	logger.Debug("resolved access group membership",

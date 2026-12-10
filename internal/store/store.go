@@ -153,7 +153,7 @@ type AccessGroupStore interface {
 	AddMember(ctx context.Context, m *database.AccessGroupMember) error
 	RemoveMember(ctx context.Context, memberID int64) error
 
-	ListGroupsBySubject(ctx context.Context, subjectType, identifier string) ([]int64, error)
+	ListMembersBySubjectType(ctx context.Context, subjectType string) ([]database.AccessGroupMember, error)
 	ListResolvedForUser(ctx context.Context, userID int64, source string) ([]int64, error)
 	SetResolvedForUser(ctx context.Context, userID int64, source string, groupIDs []int64) error
 }
