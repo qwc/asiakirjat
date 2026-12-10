@@ -93,6 +93,27 @@ auth:
 
 With this configuration, only groups like `cn=team-a,...`, `cn=team-frontend,...` are recursed into. Groups such as `cn=external-admins,...` or `cn=distribution-list,...` are kept in the user's membership set but their parents are not followed. This avoids unnecessary lookups against unrelated groups.
 
+### Active Directory: Resolving Nesting in One Query
+
+On Active Directory, let the directory resolve the nesting itself:
+
+```yaml
+auth:
+  ldap:
+    recursive_groups: true
+    recursive_groups_mode: ad
+```
+
+Asiakirjat then asks for every group the user is a member of, at any depth, in a single paged query, using Active Directory's `LDAP_MATCHING_RULE_IN_CHAIN` (`member:1.2.840.113556.1.4.1941:=`). Compared with the walk, there is no lookup limit, `group_prefix` is not needed (and not used), and a group the walk could not read cannot hide its parents.
+
+The query searches the user's domain, the `DC=` part of their DN, because Active Directory keeps groups in any OU. To search somewhere narrower, set `group_base_dn`, for example `OU=Groups,DC=corp,DC=example`. Groups outside it are then not found.
+
+If the query fails, for example because the directory is not Active Directory, a warning is logged and the walk is used instead, so the setting never costs a user their access.
+
+### How Groups Are Compared
+
+Group DNs in the configuration, in group mappings, and in access groups are compared as DNs, not as text. `CN=Team A, OU=Groups, DC=corp, DC=example`, as some admin tools show it, matches the `CN=Team A,OU=Groups,DC=corp,DC=example` the server reports, and so do differences in letter case or in how a character such as `ü` is escaped.
+
 ## Role Assignment via Groups
 
 Assign global roles based on LDAP group membership:
