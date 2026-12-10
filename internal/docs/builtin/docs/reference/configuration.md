@@ -182,9 +182,13 @@ Every request is logged once it has been served, in the format `log_format` sele
 | `user.name` | The signed-in user or the API token's user, when there is one |
 | `user_agent.original` | The client's `User-Agent` |
 
-A request that arrives with a well-formed `X-Request-ID` (up to 64 letters, digits, `-`, `_` or `.`) keeps it, so a reverse proxy's ID can be followed into Asiakirjat. Anything else gets a fresh random ID. A panic while serving the request is logged with the same `http.request.id`.
+A request that arrives with a well-formed `X-Request-ID` (up to 64 letters, digits, `-`, `_` or `.`) keeps it, so a reverse proxy's ID can be followed into Asiakirjat. Anything else gets a fresh random ID. Every other line logged while serving the request carries the same `http.request.id`, so everything one request did can be found with one search.
 
 Requests for static files and `/healthz` are logged at `debug`, so they stay out of the log at the default `info` level. Responses with a 5xx status are logged at `warn`. The error that caused them is logged separately, at `error`.
+
+Log levels follow who has to act: `error` is a failure on the server side (a database or filesystem error) that an operator should look at. A request the client got wrong, such as a damaged archive, a refused re-upload of an immutable version, or an invalid form value, is logged at `warn` with the status it was answered with.
+
+Lines about a project, version or user use the same keys throughout: `project` (the slug), `version` (the tag), `user` (the username), and `error` (the cause; `error.message` in the `ecs` format).
 
 ## Database Settings
 
