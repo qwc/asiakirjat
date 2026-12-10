@@ -58,7 +58,7 @@ the version list and badges every version with what retention will do to it:
 
 | Badge | Meaning |
 |---|---|
-| **Expires in N days** | The rule does not keep this version; the count runs from its upload date |
+| **Expires in N days** | The rule does not keep this version; the count runs from its upload date, and a re-upload of the same tag starts it again |
 | **Expires today** | Already past its window — retention runs hourly, so it goes on the next pass |
 | **No expiration** | Kept indefinitely, either by the pattern or by a pin |
 

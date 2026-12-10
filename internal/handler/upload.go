@@ -7,11 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/qwc/asiakirjat/internal/auth"
 	"github.com/qwc/asiakirjat/internal/database"
-	"github.com/qwc/asiakirjat/internal/docs"
 	"github.com/qwc/asiakirjat/internal/validation"
 )
 
@@ -114,137 +112,21 @@ func (h *Handler) handleUploadSubmit(w http.ResponseWriter, r *http.Request) {
 
 	isPDF := strings.HasSuffix(strings.ToLower(header.Filename), ".pdf")
 
-	// Serialize against a concurrent rename of this project: both write to the
-	// project's on-disk directory, and a rename (os.Rename) racing this extract
-	// would strand or corrupt the deployment. Keyed on the immutable project ID.
-	unlock := h.projectLocks.Lock(project.ID)
-	defer unlock()
-
-	// Prepare storage directory
-	if err := h.storage.EnsureVersionDir(slug, versionTag); err != nil {
-		h.logger.Error("creating version directory", "error", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+	if derr := h.deployVersion(ctx, deployRequest{
+		project:    project,
+		user:       user,
+		versionTag: versionTag,
+		filename:   header.Filename,
+		file:       file,
+		isPDF:      isPDF,
+	}); derr != nil {
+		h.logger.Error(derr.message, "error", derr.err, "status", derr.status, "project", slug, "version", versionTag)
+		h.render(w, r, "upload", map[string]any{
+			"User":    user,
+			"Project": project,
+			"Error":   derr.message,
+		})
 		return
-	}
-
-	destPath := h.storage.VersionPath(slug, versionTag)
-	contentType := "archive"
-
-	if isPDF {
-		contentType = "pdf"
-		if err := storePDF(file, destPath); err != nil {
-			h.logger.Error("storing PDF", "error", err, "project", slug, "version", versionTag)
-			h.storage.DeleteVersion(slug, versionTag)
-			h.render(w, r, "upload", map[string]any{
-				"User":    user,
-				"Project": project,
-				"Error":   "Failed to store PDF.",
-			})
-			return
-		}
-	} else {
-		if err := docs.ExtractArchive(file, header.Filename, destPath); err != nil {
-			h.logger.Error("extracting archive", "error", err, "project", slug, "version", versionTag)
-			h.storage.DeleteVersion(slug, versionTag)
-			h.render(w, r, "upload", map[string]any{
-				"User":    user,
-				"Project": project,
-				"Error":   "Failed to extract archive — check that it is a supported format, within the size limits, and contains no absolute or parent paths.",
-			})
-			return
-		}
-	}
-
-	// Check if version already exists (for re-upload)
-	existingVersion, _ := h.versions.GetByProjectAndTag(ctx, project.ID, versionTag)
-	isReupload := existingVersion != nil
-
-	uid := user.ID
-
-	var version *database.Version
-	if isReupload {
-		// Update existing version
-		existingVersion.StoragePath = destPath
-		existingVersion.ContentType = contentType
-		existingVersion.UploadedBy = &uid
-		existingVersion.CreatedAt = time.Now()
-		if err := h.versions.Update(ctx, existingVersion); err != nil {
-			h.storage.DeleteVersion(slug, versionTag)
-			h.logger.Error("updating version record", "error", err)
-			h.render(w, r, "upload", map[string]any{
-				"User":    user,
-				"Project": project,
-				"Error":   "Failed to update version",
-			})
-			return
-		}
-		version = existingVersion
-
-		// Delete old index entries before reindexing
-		if h.searchIndex != nil {
-			h.searchIndex.DeleteVersion(project.ID, version.ID)
-		}
-	} else {
-		// Create new version record
-		version = &database.Version{
-			ProjectID:   project.ID,
-			Tag:         versionTag,
-			StoragePath: destPath,
-			ContentType: contentType,
-			UploadedBy:  &uid,
-		}
-		if err := h.versions.Create(ctx, version); err != nil {
-			h.storage.DeleteVersion(slug, versionTag)
-			h.logger.Error("creating version record", "error", err)
-			h.render(w, r, "upload", map[string]any{
-				"User":    user,
-				"Project": project,
-				"Error":   "Failed to create version",
-			})
-			return
-		}
-	}
-
-	// Log the upload
-	if h.uploadLogs != nil {
-		uploadLog := &database.UploadLog{
-			ProjectID:   project.ID,
-			VersionTag:  versionTag,
-			ContentType: contentType,
-			UploadedBy:  &uid,
-			IsReupload:  isReupload,
-			Filename:    header.Filename,
-		}
-		if err := h.uploadLogs.Create(ctx, uploadLog); err != nil {
-			h.logger.Error("creating upload log", "error", err)
-		}
-	}
-
-	// Clear temporary pin on new version upload
-	if !isReupload && project.PinnedVersion != nil && !project.PinPermanent {
-		project.PinnedVersion = nil
-		if err := h.projects.Update(ctx, project); err != nil {
-			h.logger.Error("clearing temporary pin", "error", err)
-		}
-	}
-
-	// Invalidate latest tags cache
-	h.invalidateLatestTagsCache()
-
-	// Async index for full-text search — tracked so shutdown can drain it.
-	if h.searchIndex != nil {
-		h.runJob(func(ctx context.Context) {
-			if err := h.searchIndex.IndexVersion(project.ID, version.ID, slug, project.Name, versionTag, destPath); err != nil {
-				h.logger.Error("indexing version", "error", err, "project", slug, "version", versionTag)
-			}
-		})
-	}
-
-	// Enforce retention after new non-semver upload — also tracked.
-	if !isReupload && !docs.IsSemver(versionTag) {
-		h.runJob(func(ctx context.Context) {
-			h.enforceRetentionPolicy(ctx, project)
-		})
 	}
 
 	h.redirect(w, r, "/project/"+slug, http.StatusSeeOther)
