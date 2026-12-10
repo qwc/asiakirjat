@@ -177,6 +177,12 @@ func main() {
 		csrfSecret,
 	)
 
+	// A broken pattern would refuse every re-upload or none; stop instead.
+	if err := projects.ValidateImmutablePattern(cfg.Projects.ImmutablePattern); err != nil {
+		logger.Error("invalid projects.immutable_pattern", "error", err)
+		os.Exit(1)
+	}
+
 	builtinAuth := auth.NewBuiltinAuthenticator(userStore)
 	authenticators := []auth.Authenticator{builtinAuth}
 

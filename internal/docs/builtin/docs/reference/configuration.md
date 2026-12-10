@@ -95,6 +95,7 @@ Four names in particular do not follow their YAML path — see the table below:
 | `branding.logo_url` | `ASIAKIRJAT_BRANDING_LOGO_URL` |
 | `branding.custom_css` | `ASIAKIRJAT_BRANDING_CUSTOM_CSS` |
 | `projects.auto_create` | `ASIAKIRJAT_PROJECTS_AUTO_CREATE` |
+| `projects.immutable_pattern` | `ASIAKIRJAT_PROJECTS_IMMUTABLE_PATTERN` |
 
 ### Settings with no environment override
 
@@ -246,11 +247,13 @@ additionally name the versions it wants to keep with a regular expression — se
 ```yaml
 projects:
   auto_create: false             # Auto-create projects on first upload
+  immutable_pattern: ""          # Versions that can never be overwritten
 ```
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `auto_create` | `false` | When enabled, uploading to a non-existent project slug automatically creates the project with private visibility. Only admins and editors can trigger auto-creation. |
+| `immutable_pattern` | `""` | Regular expression naming the versions that can be uploaded once and never overwritten, for projects that do not set their own on the edit page. Empty means every version can be re-uploaded. An invalid pattern stops the server at startup. See *Immutable Versions* in [Uploading Documentation](../tutorials/uploading-docs.md). |
 
 When auto-create is enabled:
 - The project is created with the slug as its name and `private` visibility
