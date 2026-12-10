@@ -348,10 +348,10 @@ func syncGlobalAccessConfig(ctx context.Context, logger *slog.Logger, globalAcce
 
 	if len(rules) > 0 {
 		if err := globalAccess.SyncFromConfig(ctx, rules); err != nil {
-			logger.Error("syncing global access config", "error", err)
+			logger.ErrorContext(ctx, "syncing global access config", "error", err)
 			return
 		}
-		logger.Info("synced global access config", "rules", len(rules))
+		logger.InfoContext(ctx, "synced global access config", "rules", len(rules))
 	}
 
 	// User-type rules need no resolution step here: access.Checker matches
@@ -436,7 +436,7 @@ func ensureInitialAdmin(logger *slog.Logger, users store.UserStore, cfg *config.
 
 	count, err := users.Count(ctx)
 	if err != nil {
-		logger.Error("counting users", "error", err)
+		logger.ErrorContext(ctx, "counting users", "error", err)
 		return
 	}
 
@@ -446,7 +446,7 @@ func ensureInitialAdmin(logger *slog.Logger, users store.UserStore, cfg *config.
 
 	pw := cfg.Auth.InitialAdmin.Password
 	if isInsecureInitialAdminPassword(pw) {
-		logger.Error("refusing to create initial admin with insecure password",
+		logger.ErrorContext(ctx, "refusing to create initial admin with insecure password",
 			"reason", "password is empty, an obvious default, or shorter than the minimum",
 			"min_length", minInitialAdminPasswordLen,
 			"hint", "set auth.initial_admin.password to a strong value (or ASIAKIRJAT_ADMIN_PASSWORD env var) and restart")
@@ -455,7 +455,7 @@ func ensureInitialAdmin(logger *slog.Logger, users store.UserStore, cfg *config.
 
 	hash, err := auth.HashPassword(pw)
 	if err != nil {
-		logger.Error("hashing initial admin password", "error", err)
+		logger.ErrorContext(ctx, "hashing initial admin password", "error", err)
 		return
 	}
 
@@ -468,9 +468,9 @@ func ensureInitialAdmin(logger *slog.Logger, users store.UserStore, cfg *config.
 	}
 
 	if err := users.Create(ctx, admin); err != nil {
-		logger.Error("creating initial admin", "error", err)
+		logger.ErrorContext(ctx, "creating initial admin", "error", err)
 		return
 	}
 
-	logger.Info("created initial admin user", "username", admin.Username)
+	logger.InfoContext(ctx, "created initial admin user", "user", admin.Username)
 }

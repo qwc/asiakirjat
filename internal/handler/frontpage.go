@@ -92,7 +92,7 @@ func (h *Handler) handleFrontpage(w http.ResponseWriter, r *http.Request) {
 	// nil user.
 	all, err := h.projects.List(ctx)
 	if err != nil {
-		h.logger.Error("listing projects", "error", err)
+		h.logger.ErrorContext(ctx, "listing projects", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -137,7 +137,7 @@ func (h *Handler) orgNamesByID(ctx context.Context) map[int64]string {
 	}
 	orgs, err := h.orgs.List(ctx)
 	if err != nil {
-		h.logger.Error("listing orgs", "error", err)
+		h.logger.ErrorContext(ctx, "listing orgs", "error", err)
 		return names
 	}
 	for _, o := range orgs {

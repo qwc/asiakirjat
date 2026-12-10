@@ -53,7 +53,7 @@ func (h *Handler) handleAPISearch(w http.ResponseWriter, r *http.Request) {
 
 	results, err := h.searchIndex.Search(sq, latestTags)
 	if err != nil {
-		h.logger.Error("search failed", "error", err)
+		h.logger.ErrorContext(ctx, "search failed", "error", err)
 		h.jsonError(w, "Search failed", http.StatusInternalServerError)
 		return
 	}
@@ -149,7 +149,7 @@ func (h *Handler) handleSearchPage(w http.ResponseWriter, r *http.Request) {
 
 		results, err := h.searchIndex.Search(sq, latestTags)
 		if err != nil {
-			h.logger.Error("search failed", "error", err)
+			h.logger.ErrorContext(ctx, "search failed", "error", err)
 			data["Error"] = "Search failed"
 		} else {
 			results = h.filterSearchResults(ctx, user, results)
@@ -178,7 +178,7 @@ func (h *Handler) handleAdminReindex(w http.ResponseWriter, r *http.Request) {
 	allProjects, err := h.projects.List(ctx)
 	if err != nil {
 		h.reindex.finish()
-		h.logger.Error("listing projects for reindex", "error", err)
+		h.logger.ErrorContext(ctx, "listing projects for reindex", "error", err)
 		h.redirect(w, r, "/admin/projects", http.StatusSeeOther)
 		return
 	}
@@ -212,13 +212,13 @@ func (h *Handler) handleAdminReindex(w http.ResponseWriter, r *http.Request) {
 
 		progressFn := func(p docs.ReindexProgress) {
 			h.reindex.setProgress(fmt.Sprintf("%d/%d: %s %s", p.Current, p.Total, p.Project, p.Version))
-			h.logger.Info("reindex progress", "current", p.Current, "total", p.Total, "project", p.Project, "version", p.Version)
+			h.logger.InfoContext(ctx, "reindex progress", "current", p.Current, "total", p.Total, "project", p.Project, "version", p.Version)
 		}
 
 		if err := h.searchIndex.ReindexAllWithProgress(projects, versions, progressFn); err != nil {
-			h.logger.Error("reindex failed", "error", err)
+			h.logger.ErrorContext(ctx, "reindex failed", "error", err)
 		} else {
-			h.logger.Info("reindex completed", "versions", len(versions))
+			h.logger.InfoContext(ctx, "reindex completed", "versions", len(versions))
 		}
 	})
 
@@ -237,7 +237,7 @@ func (h *Handler) reindexProjectAsync(project *database.Project) {
 	h.runJob(func(ctx context.Context) {
 		versions, err := h.versions.ListByProject(ctx, project.ID)
 		if err != nil {
-			h.logger.Error("listing versions for rename reindex", "project", project.Slug, "error", err)
+			h.logger.ErrorContext(ctx, "listing versions for rename reindex", "project", project.Slug, "error", err)
 			return
 		}
 		for _, v := range versions {
@@ -246,7 +246,7 @@ func (h *Handler) reindexProjectAsync(project *database.Project) {
 			}
 			h.searchIndex.DeleteVersion(project.ID, v.ID)
 			if err := h.searchIndex.IndexVersion(project.ID, v.ID, project.Slug, project.Name, v.Tag, v.StoragePath); err != nil {
-				h.logger.Error("reindexing version after rename", "project", project.Slug, "version", v.Tag, "error", err)
+				h.logger.ErrorContext(ctx, "reindexing version after rename", "project", project.Slug, "version", v.Tag, "error", err)
 			}
 		}
 	})

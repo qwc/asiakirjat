@@ -66,7 +66,7 @@ func MigrateAccessModel(ctx context.Context, db *sqlx.DB, logger *slog.Logger) e
 		_ = tx.Rollback()
 		done, checkErr := metaFlag(ctx, db, accessMigrationKey)
 		if checkErr == nil && done {
-			logger.Info("access model already migrated by another instance")
+			logger.InfoContext(ctx, "access model already migrated by another instance")
 			return nil
 		}
 		return fmt.Errorf("claiming access migration: %w", err)
@@ -81,7 +81,7 @@ func MigrateAccessModel(ctx context.Context, db *sqlx.DB, logger *slog.Logger) e
 		return fmt.Errorf("committing access migration: %w", err)
 	}
 
-	logger.Info("access model migrated",
+	logger.InfoContext(ctx, "access model migrated",
 		"groups", m.groupsCreated, "grants", m.grantsCreated,
 		"resolved_memberships", m.resolvedCreated, "ambiguous_grants_pinned", m.ambiguousPinned)
 	return nil
@@ -181,7 +181,7 @@ func (m *migrator) ensureGroup(ctx context.Context, key, name, description strin
 
 func (m *migrator) addMember(ctx context.Context, groupID int64, subjectType, identifier string) error {
 	if !database.ValidSubjectType(subjectType) {
-		m.logger.Warn("access migration: skipping member with unknown subject type",
+		m.logger.WarnContext(ctx, "access migration: skipping member with unknown subject type",
 			"subject_type", subjectType, "identifier", identifier)
 		return nil
 	}
@@ -590,7 +590,7 @@ func (m *migrator) migrateProjectAccess(ctx context.Context, mappingsByProject m
 			}
 		default:
 			m.ambiguousPinned++
-			m.logger.Warn("access migration: synced access pinned as a direct grant",
+			m.logger.WarnContext(ctx, "access migration: synced access pinned as a direct grant",
 				"project_id", r.ProjectID, "user_id", r.UserID, "source", r.Source,
 				"candidate_mappings", len(candidates),
 				"reason", "cannot tell which group mapping granted this; a direct grant preserves exactly this access and no more")

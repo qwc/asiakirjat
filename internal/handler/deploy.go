@@ -141,20 +141,20 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 		// The files are as they were; put the row back to match them.
 		if isReupload {
 			if rerr := h.versions.Update(ctx, &previous); rerr != nil {
-				h.logger.Error("restoring version record", "error", rerr, "project", slug, "version", tag)
+				h.logger.ErrorContext(ctx, "restoring version record", "error", rerr, "project", slug, "version", tag)
 			}
 		} else if derr := h.versions.Delete(ctx, version.ID); derr != nil {
-			h.logger.Error("removing version record", "error", derr, "project", slug, "version", tag)
+			h.logger.ErrorContext(ctx, "removing version record", "error", derr, "project", slug, "version", tag)
 		}
 		return &deployError{http.StatusInternalServerError, "Failed to store version", err}
 	} else if err != nil {
-		h.logger.Warn("version replaced, but its previous content stays on disk", "error", err, "project", slug, "version", tag)
+		h.logger.WarnContext(ctx, "version replaced, but its previous content stays on disk", "error", err, "project", slug, "version", tag)
 	}
 	committed = true
 
 	if isReupload && h.searchIndex != nil {
 		if err := h.searchIndex.DeleteVersion(project.ID, version.ID); err != nil {
-			h.logger.Error("removing old search entries", "error", err, "project", slug, "version", tag)
+			h.logger.ErrorContext(ctx, "removing old search entries", "error", err, "project", slug, "version", tag)
 		}
 	}
 
@@ -167,7 +167,7 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 			IsReupload:  isReupload,
 			Filename:    req.filename,
 		}); err != nil {
-			h.logger.Error("creating upload log", "error", err)
+			h.logger.ErrorContext(ctx, "creating upload log", "error", err)
 		}
 	}
 
@@ -175,7 +175,7 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 	if !isReupload && project.PinnedVersion != nil && !project.PinPermanent {
 		project.PinnedVersion = nil
 		if err := h.projects.Update(ctx, project); err != nil {
-			h.logger.Error("clearing temporary pin", "error", err)
+			h.logger.ErrorContext(ctx, "clearing temporary pin", "error", err)
 		}
 	}
 
@@ -186,7 +186,7 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 		versionID := version.ID
 		h.runJob(func(ctx context.Context) {
 			if err := h.searchIndex.IndexVersion(project.ID, versionID, slug, project.Name, tag, destPath); err != nil {
-				h.logger.Error("indexing version", "error", err, "project", slug, "version", tag)
+				h.logger.ErrorContext(ctx, "indexing version", "error", err, "project", slug, "version", tag)
 			}
 		})
 	}

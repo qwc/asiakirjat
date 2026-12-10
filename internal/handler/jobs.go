@@ -72,7 +72,7 @@ func (h *Handler) StartBackgroundWorkers() {
 func (h *Handler) sessionCleanupLoop(ctx context.Context) {
 	const interval = 1 * time.Hour
 	if err := h.sessions.DeleteExpired(ctx); err != nil {
-		h.logger.Error("session cleanup: initial sweep", "error", err)
+		h.logger.ErrorContext(ctx, "session cleanup: initial sweep", "error", err)
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -82,7 +82,7 @@ func (h *Handler) sessionCleanupLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			if err := h.sessions.DeleteExpired(ctx); err != nil {
-				h.logger.Error("session cleanup: periodic sweep", "error", err)
+				h.logger.ErrorContext(ctx, "session cleanup: periodic sweep", "error", err)
 			}
 		}
 	}

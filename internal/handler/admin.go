@@ -21,7 +21,7 @@ func (h *Handler) handleAdminDeployBuiltinDocs(w http.ResponseWriter, r *http.Re
 	}
 
 	if err := deployer.Deploy(ctx, user.ID); err != nil {
-		h.userError(w, http.StatusInternalServerError,
+		h.userError(w, r, http.StatusInternalServerError,
 			"Failed to deploy the built-in documentation — see the server log for the cause",
 			err)
 		return

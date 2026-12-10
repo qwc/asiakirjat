@@ -48,7 +48,7 @@ func (r *Resolver) RoleFor(ctx context.Context, user *database.User, project *da
 	}
 	held, err := r.grants.GrantsForUser(ctx, user.ID, user.Username)
 	if err != nil {
-		r.logger.Error("resolving grants for user", "username", user.Username, "error", err)
+		r.logger.ErrorContext(ctx, "resolving grants for user", "user", user.Username, "error", err)
 		return ""
 	}
 	return roleFromGrants(held, project)
@@ -109,7 +109,7 @@ func (r *Resolver) OrgsWhereCanCreate(ctx context.Context, user *database.User) 
 	}
 	held, err := r.grants.GrantsForUser(ctx, user.ID, user.Username)
 	if err != nil {
-		r.logger.Error("resolving grants for user", "username", user.Username, "error", err)
+		r.logger.ErrorContext(ctx, "resolving grants for user", "user", user.Username, "error", err)
 		return nil
 	}
 
@@ -156,7 +156,7 @@ func (r *Resolver) FilterAccessible(ctx context.Context, user *database.User, al
 
 	held, err := r.grants.GrantsForUser(ctx, user.ID, user.Username)
 	if err != nil {
-		r.logger.Error("resolving grants for user", "username", user.Username, "error", err)
+		r.logger.ErrorContext(ctx, "resolving grants for user", "user", user.Username, "error", err)
 		held = store.UserGrants{Projects: map[int64]string{}, Orgs: map[int64]string{}}
 	}
 

@@ -139,7 +139,7 @@ func (c *ConfigSync) syncGroups(ctx context.Context, declared []config.AccessGro
 
 	for _, g := range declared {
 		if g.Name == "" {
-			c.logger.Warn("config: skipping an access group with no name")
+			c.logger.WarnContext(ctx, "config: skipping an access group with no name")
 			continue
 		}
 
@@ -147,16 +147,16 @@ func (c *ConfigSync) syncGroups(ctx context.Context, declared []config.AccessGro
 		if err != nil || group == nil {
 			group = &database.AccessGroup{Name: g.Name, Description: g.Description}
 			if err := c.groups.Create(ctx, group); err != nil {
-				c.logger.Error("config: creating access group", "name", g.Name, "error", err)
+				c.logger.ErrorContext(ctx, "config: creating access group", "name", g.Name, "error", err)
 				continue
 			}
-			c.logger.Info("config: created access group", "name", g.Name)
+			c.logger.InfoContext(ctx, "config: created access group", "name", g.Name)
 		}
 
 		for _, m := range g.Members {
 			subjectType, identifier := memberSubject(m)
 			if identifier == "" {
-				c.logger.Warn("config: skipping an access group member naming nothing", "group", g.Name)
+				c.logger.WarnContext(ctx, "config: skipping an access group member naming nothing", "group", g.Name)
 				continue
 			}
 			wanted[memberKey{group.ID, subjectType, identifier}] = true
@@ -169,7 +169,7 @@ func (c *ConfigSync) syncGroups(ctx context.Context, declared []config.AccessGro
 			}); err != nil {
 				// A duplicate is the normal steady state: the row is already
 				// there from a previous startup.
-				c.logger.Debug("config: access group member not added", "group", g.Name, "member", identifier, "error", err)
+				c.logger.DebugContext(ctx, "config: access group member not added", "group", g.Name, "member", identifier, "error", err)
 			}
 		}
 	}
@@ -183,10 +183,10 @@ func (c *ConfigSync) syncGroups(ctx context.Context, declared []config.AccessGro
 		if wanted[memberKey{m.GroupID, m.SubjectType, m.SubjectIdentifier}] {
 			continue
 		}
-		c.logger.Info("config: removing access group member no longer declared",
+		c.logger.InfoContext(ctx, "config: removing access group member no longer declared",
 			"group_id", m.GroupID, "member", m.SubjectIdentifier)
 		if err := c.groups.RemoveMember(ctx, m.ID); err != nil {
-			c.logger.Error("config: removing access group member", "member_id", m.ID, "error", err)
+			c.logger.ErrorContext(ctx, "config: removing access group member", "member_id", m.ID, "error", err)
 		}
 	}
 	return nil
@@ -218,11 +218,11 @@ func (c *ConfigSync) syncGrants(ctx context.Context, declared []config.AccessGra
 	for _, g := range declared {
 		grant, err := c.resolveGrant(ctx, g)
 		if err != nil {
-			c.logger.Error("config: skipping access grant", "error", err)
+			c.logger.ErrorContext(ctx, "config: skipping access grant", "error", err)
 			continue
 		}
 		if err := c.grants.Grant(ctx, grant); err != nil {
-			c.logger.Error("config: applying access grant", "error", err)
+			c.logger.ErrorContext(ctx, "config: applying access grant", "error", err)
 			continue
 		}
 		applied[grant.ID] = true
@@ -242,16 +242,16 @@ func (c *ConfigSync) syncGrants(ctx context.Context, declared []config.AccessGra
 		for _, id := range ids {
 			grants, err := scope.list(ctx, id)
 			if err != nil {
-				c.logger.Error("config: listing grants for reconciliation", "scope_id", id, "error", err)
+				c.logger.ErrorContext(ctx, "config: listing grants for reconciliation", "scope_id", id, "error", err)
 				continue
 			}
 			for _, existing := range grants {
 				if existing.Source != database.GrantSourceConfig || applied[existing.ID] {
 					continue
 				}
-				c.logger.Info("config: revoking access grant no longer declared", "grant_id", existing.ID)
+				c.logger.InfoContext(ctx, "config: revoking access grant no longer declared", "grant_id", existing.ID)
 				if _, err := c.grants.Revoke(ctx, existing.ID); err != nil {
-					c.logger.Error("config: revoking access grant", "grant_id", existing.ID, "error", err)
+					c.logger.ErrorContext(ctx, "config: revoking access grant", "grant_id", existing.ID, "error", err)
 				}
 			}
 		}

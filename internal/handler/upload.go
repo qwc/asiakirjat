@@ -48,7 +48,7 @@ func (h *Handler) handleUploadSubmit(w http.ResponseWriter, r *http.Request) {
 		if h.config.Projects.AutoCreate && orgErr == nil && validation.IsValidSlug(slug) {
 			project, err = h.autoCreateProject(ctx, slug, user, orgID)
 			if err != nil {
-				h.logger.Error("auto-creating project", "error", err)
+				h.logger.ErrorContext(ctx, "auto-creating project", "error", err)
 				http.Error(w, "Failed to create project", http.StatusInternalServerError)
 				return
 			}
@@ -120,7 +120,7 @@ func (h *Handler) handleUploadSubmit(w http.ResponseWriter, r *http.Request) {
 		file:       file,
 		isPDF:      isPDF,
 	}); derr != nil {
-		h.logger.Error(derr.message, "error", derr.err, "status", derr.status, "project", slug, "version", versionTag)
+		h.logStatusError(r.Context(), derr.status, derr.message, derr.err, "project", slug, "version", versionTag)
 		h.render(w, r, "upload", map[string]any{
 			"User":    user,
 			"Project": project,

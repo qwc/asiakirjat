@@ -244,7 +244,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, da
 		data["CSRFToken"] = h.sessionMgr.CSRFToken(r)
 	}
 	if err := h.templates.Render(w, name, data); err != nil {
-		h.logger.Error("template render error", "template", name, "error", err)
+		h.logger.ErrorContext(r.Context(), "template render error", "template", name, "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
 }

@@ -144,7 +144,7 @@ func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.
 
 	versions, err := h.versions.ListByProject(ctx, project.ID)
 	if err != nil {
-		h.logger.Error("retention: listing versions", "error", err, "project", project.Slug)
+		h.logger.ErrorContext(ctx, "retention: listing versions", "error", err, "project", project.Slug)
 		return
 	}
 
@@ -155,7 +155,7 @@ func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.
 			continue
 		}
 		if v.Tag == pinned {
-			h.logger.Debug("retention: keeping pinned version",
+			h.logger.DebugContext(ctx, "retention: keeping pinned version",
 				"project", project.Slug, "version", v.Tag)
 			continue
 		}
@@ -163,20 +163,20 @@ func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.
 			continue
 		}
 
-		h.logger.Info("retention: deleting expired version",
+		h.logger.InfoContext(ctx, "retention: deleting expired version",
 			"project", project.Slug, "version", v.Tag,
 			"created_at", v.CreatedAt, "retention_days", days)
 
 		if err := h.versions.Delete(ctx, v.ID); err != nil {
-			h.logger.Error("retention: deleting version from database", "error", err, "project", project.Slug, "version", v.Tag)
+			h.logger.ErrorContext(ctx, "retention: deleting version from database", "error", err, "project", project.Slug, "version", v.Tag)
 			continue
 		}
 		if err := h.storage.DeleteVersion(project.Slug, v.Tag); err != nil {
-			h.logger.Error("retention: deleting version from filesystem", "error", err, "project", project.Slug, "version", v.Tag)
+			h.logger.ErrorContext(ctx, "retention: deleting version from filesystem", "error", err, "project", project.Slug, "version", v.Tag)
 		}
 		if h.searchIndex != nil {
 			if err := h.searchIndex.DeleteVersion(project.ID, v.ID); err != nil {
-				h.logger.Error("retention: deleting version from search index", "error", err, "project", project.Slug, "version", v.Tag)
+				h.logger.ErrorContext(ctx, "retention: deleting version from search index", "error", err, "project", project.Slug, "version", v.Tag)
 			}
 		}
 		h.invalidateLatestTagsCache()
@@ -189,7 +189,7 @@ func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.
 func (h *Handler) runRetentionCleanup(ctx context.Context) {
 	projects, err := h.projects.List(ctx)
 	if err != nil {
-		h.logger.Error("retention: listing projects", "error", err)
+		h.logger.ErrorContext(ctx, "retention: listing projects", "error", err)
 		return
 	}
 
@@ -206,7 +206,7 @@ func (h *Handler) runRetentionCleanup(ctx context.Context) {
 // StartRetentionWorker runs retention cleanup once immediately, then
 // every hour. It stops when the context is cancelled.
 func (h *Handler) StartRetentionWorker(ctx context.Context) {
-	h.logger.Info("retention worker started")
+	h.logger.InfoContext(ctx, "retention worker started")
 	h.runRetentionCleanup(ctx)
 
 	ticker := time.NewTicker(1 * time.Hour)
@@ -215,7 +215,7 @@ func (h *Handler) StartRetentionWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			h.logger.Info("retention worker stopped")
+			h.logger.InfoContext(ctx, "retention worker stopped")
 			return
 		case <-ticker.C:
 			h.runRetentionCleanup(ctx)

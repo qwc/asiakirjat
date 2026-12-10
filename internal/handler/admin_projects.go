@@ -23,7 +23,7 @@ func (h *Handler) handleAdminProjects(w http.ResponseWriter, r *http.Request) {
 
 	allProjects, err := h.projects.List(ctx)
 	if err != nil {
-		h.logger.Error("listing projects", "error", err)
+		h.logger.ErrorContext(ctx, "listing projects", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -67,7 +67,7 @@ func (h *Handler) handleAdminProjects(w http.ResponseWriter, r *http.Request) {
 
 	orgs, err := h.orgs.List(ctx)
 	if err != nil {
-		h.logger.Error("listing orgs", "error", err)
+		h.logger.ErrorContext(ctx, "listing orgs", "error", err)
 	}
 
 	reindexRunning, reindexProgress := h.reindex.snapshot()
@@ -149,7 +149,7 @@ func (h *Handler) handleAdminCreateProject(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Project with this slug already exists", http.StatusConflict)
 		return
 	case err != nil:
-		h.logger.Error("creating project", "error", err)
+		h.logger.ErrorContext(ctx, "creating project", "error", err)
 		http.Error(w, "Failed to create project", http.StatusInternalServerError)
 		return
 	}
@@ -218,12 +218,12 @@ func (h *Handler) handleAdminEditProject(w http.ResponseWriter, r *http.Request)
 
 	grants, err := h.accessGrants.ListByProject(ctx, project.ID)
 	if err != nil {
-		h.logger.Error("listing project grants", "project", project.Slug, "error", err)
+		h.logger.ErrorContext(ctx, "listing project grants", "project", project.Slug, "error", err)
 	}
 
 	orgs, err := h.orgs.List(ctx)
 	if err != nil {
-		h.logger.Error("listing orgs", "error", err)
+		h.logger.ErrorContext(ctx, "listing orgs", "error", err)
 	}
 
 	h.render(w, r, "admin_project_edit", map[string]any{
@@ -376,7 +376,7 @@ func (h *Handler) handleAdminUpdateProject(w http.ResponseWriter, r *http.Reques
 				http.StatusConflict)
 			return
 		}
-		h.logger.Error("updating project", "error", err)
+		h.logger.ErrorContext(ctx, "updating project", "error", err)
 		http.Error(w, "Failed to update project", http.StatusInternalServerError)
 		return
 	}
@@ -420,7 +420,7 @@ func (h *Handler) handleAdminDeleteProject(w http.ResponseWriter, r *http.Reques
 		if err == nil {
 			for _, v := range versions {
 				if err := h.searchIndex.DeleteVersion(project.ID, v.ID); err != nil {
-					h.logger.Error("deleting version from search index", "error", err, "project", slug, "version", v.Tag)
+					h.logger.ErrorContext(ctx, "deleting version from search index", "error", err, "project", slug, "version", v.Tag)
 				}
 			}
 		}
@@ -436,13 +436,13 @@ func (h *Handler) handleAdminDeleteProject(w http.ResponseWriter, r *http.Reques
 		// concerned. A directory that resists removal is a disk leak worth
 		// reporting, not a reason to fail a delete that already happened.
 		if storageErr := h.storage.DeleteProject(project.Slug); storageErr != nil {
-			h.logger.Error("deleting project storage", "error", storageErr, "project", project.Slug)
+			h.logger.ErrorContext(ctx, "deleting project storage", "error", storageErr, "project", project.Slug)
 		}
 	}
 	unlock()
 
 	if err != nil {
-		h.logger.Error("deleting project", "error", err)
+		h.logger.ErrorContext(ctx, "deleting project", "error", err)
 		http.Error(w, "Failed to delete project", http.StatusInternalServerError)
 		return
 	}
@@ -498,7 +498,7 @@ func (h *Handler) handleAdminGrantProjectAccess(w http.ResponseWriter, r *http.R
 	grant.ProjectID = &project.ID
 
 	if err := h.accessGrants.Grant(ctx, grant); err != nil {
-		h.logger.Error("granting project access", "project", slug, "error", err)
+		h.logger.ErrorContext(ctx, "granting project access", "project", slug, "error", err)
 		h.projectAccessError(w, r, slug, "Could not grant that access.")
 		return
 	}
@@ -530,7 +530,7 @@ func (h *Handler) handleAdminRevokeProjectAccess(w http.ResponseWriter, r *http.
 
 	removed, err := h.accessGrants.Revoke(ctx, grantID)
 	if err != nil {
-		h.logger.Error("revoking project access", "project", slug, "grant_id", grantID, "error", err)
+		h.logger.ErrorContext(ctx, "revoking project access", "project", slug, "grant_id", grantID, "error", err)
 		h.projectAccessError(w, r, slug, "Could not revoke that access.")
 		return
 	}

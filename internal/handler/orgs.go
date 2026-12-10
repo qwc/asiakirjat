@@ -30,7 +30,7 @@ func (h *Handler) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 
 	orgs, err := h.orgs.List(ctx)
 	if err != nil {
-		h.logger.Error("listing orgs", "error", err)
+		h.logger.ErrorContext(ctx, "listing orgs", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -39,11 +39,11 @@ func (h *Handler) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 	for _, o := range orgs {
 		count, err := h.orgs.CountProjects(ctx, o.ID)
 		if err != nil {
-			h.logger.Error("counting projects in org", "org_id", o.ID, "error", err)
+			h.logger.ErrorContext(ctx, "counting projects in org", "org_id", o.ID, "error", err)
 		}
 		grants, err := h.accessGrants.ListByOrg(ctx, o.ID)
 		if err != nil {
-			h.logger.Error("listing org grants", "org_id", o.ID, "error", err)
+			h.logger.ErrorContext(ctx, "listing org grants", "org_id", o.ID, "error", err)
 		}
 		views = append(views, orgView{Org: o, ProjectCount: count, Grants: h.grantViews(ctx, grants)})
 	}
@@ -83,7 +83,7 @@ func (h *Handler) handleAdminCreateOrg(w http.ResponseWriter, r *http.Request) {
 
 	org := &database.Org{Slug: slug, Name: name, Description: strings.TrimSpace(r.FormValue("description"))}
 	if err := h.orgs.Create(ctx, org); err != nil {
-		h.logger.Error("creating org", "slug", slug, "error", err)
+		h.logger.ErrorContext(ctx, "creating org", "project", slug, "error", err)
 		h.orgError(w, r, "Could not create that organization. The slug may already be taken.")
 		return
 	}
@@ -113,7 +113,7 @@ func (h *Handler) handleAdminUpdateOrg(w http.ResponseWriter, r *http.Request) {
 	org.Description = strings.TrimSpace(r.FormValue("description"))
 
 	if err := h.orgs.Update(ctx, org); err != nil {
-		h.logger.Error("updating org", "org_id", id, "error", err)
+		h.logger.ErrorContext(ctx, "updating org", "org_id", id, "error", err)
 		h.orgError(w, r, "Could not update that organization.")
 		return
 	}
@@ -131,7 +131,7 @@ func (h *Handler) handleAdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.orgs.Delete(ctx, id); err != nil {
-		h.logger.Warn("deleting org", "org_id", id, "error", err)
+		h.logger.WarnContext(ctx, "deleting org", "org_id", id, "error", err)
 		h.orgError(w, r, "Could not delete that organization: "+err.Error())
 		return
 	}
@@ -155,7 +155,7 @@ func (h *Handler) handleAdminGrantOrgAccess(w http.ResponseWriter, r *http.Reque
 	grant.OrgID = &id
 
 	if err := h.accessGrants.Grant(ctx, grant); err != nil {
-		h.logger.Error("granting org access", "org_id", id, "error", err)
+		h.logger.ErrorContext(ctx, "granting org access", "org_id", id, "error", err)
 		h.orgError(w, r, "Could not grant that access.")
 		return
 	}
@@ -175,7 +175,7 @@ func (h *Handler) handleAdminRevokeOrgAccess(w http.ResponseWriter, r *http.Requ
 	// nothing says so instead of redirecting as though it worked (issue #126).
 	removed, err := h.accessGrants.Revoke(ctx, grantID)
 	if err != nil {
-		h.logger.Error("revoking org access", "grant_id", grantID, "error", err)
+		h.logger.ErrorContext(ctx, "revoking org access", "grant_id", grantID, "error", err)
 		h.orgError(w, r, "Could not revoke that access.")
 		return
 	}
@@ -194,7 +194,7 @@ func (h *Handler) orgError(w http.ResponseWriter, r *http.Request, message strin
 func (h *Handler) availableAccessGroups(ctx context.Context) []database.AccessGroup {
 	groups, err := h.accessGroups.List(ctx)
 	if err != nil {
-		h.logger.Error("listing access groups", "error", err)
+		h.logger.ErrorContext(ctx, "listing access groups", "error", err)
 		return nil
 	}
 	return groups

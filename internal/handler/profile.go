@@ -65,14 +65,14 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 
 	hash, err := auth.HashPassword(newPassword)
 	if err != nil {
-		h.logger.Error("hashing password", "error", err)
+		h.logger.ErrorContext(ctx, "hashing password", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	user.Password = &hash
 	if err := h.users.Update(ctx, user); err != nil {
-		h.logger.Error("updating password", "error", err)
+		h.logger.ErrorContext(ctx, "updating password", "error", err)
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)
 		return
 	}

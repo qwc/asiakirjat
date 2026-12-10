@@ -44,14 +44,14 @@ func (h *Handler) renderRobots(w http.ResponseWriter, r *http.Request, newToken 
 
 	robots, err := h.users.ListRobots(ctx)
 	if err != nil {
-		h.logger.Error("listing robots", "error", err)
+		h.logger.ErrorContext(ctx, "listing robots", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	projects, err := h.projects.List(ctx)
 	if err != nil {
-		h.logger.Error("listing projects", "error", err)
+		h.logger.ErrorContext(ctx, "listing projects", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -62,7 +62,7 @@ func (h *Handler) renderRobots(w http.ResponseWriter, r *http.Request, newToken 
 
 	orgs, err := h.orgs.List(ctx)
 	if err != nil {
-		h.logger.Error("listing organizations", "error", err)
+		h.logger.ErrorContext(ctx, "listing organizations", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -147,7 +147,7 @@ func (h *Handler) handleAdminCreateRobot(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := h.users.Create(ctx, user); err != nil {
-		h.userError(w, http.StatusBadRequest,
+		h.userError(w, r, http.StatusBadRequest,
 			"Failed to create robot user — the name may already be taken",
 			err, "username", username)
 		return
@@ -202,7 +202,7 @@ func (h *Handler) handleAdminRevokeRobotAccess(w http.ResponseWriter, r *http.Re
 	// nothing says so rather than redirecting as though it worked (#126).
 	removed, err := h.accessGrants.Revoke(ctx, grantID)
 	if err != nil {
-		h.logger.Error("revoking robot access", "grant_id", grantID, "error", err)
+		h.logger.ErrorContext(ctx, "revoking robot access", "grant_id", grantID, "error", err)
 		h.robotError(w, r, "Could not revoke that access.")
 		return
 	}
@@ -246,7 +246,7 @@ func (h *Handler) grantRobotScope(ctx context.Context, robotID int64, scope, rol
 	}
 
 	if err := h.accessGrants.Grant(ctx, grant); err != nil {
-		h.logger.Error("granting robot access", "robot_id", robotID, "error", err)
+		h.logger.ErrorContext(ctx, "granting robot access", "robot_id", robotID, "error", err)
 		return "Could not grant that access."
 	}
 	return ""
@@ -309,7 +309,7 @@ func (h *Handler) handleAdminGenerateToken(w http.ResponseWriter, r *http.Reques
 	// Generate raw token
 	rawToken, err := auth.GenerateToken(32)
 	if err != nil {
-		h.logger.Error("generating token", "error", err)
+		h.logger.ErrorContext(ctx, "generating token", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -330,7 +330,7 @@ func (h *Handler) handleAdminGenerateToken(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := h.tokens.Create(ctx, token); err != nil {
-		h.logger.Error("creating token", "error", err)
+		h.logger.ErrorContext(ctx, "creating token", "error", err)
 		http.Error(w, "Failed to create token", http.StatusInternalServerError)
 		return
 	}
@@ -349,7 +349,7 @@ func (h *Handler) handleAdminRevokeToken(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := h.tokens.Delete(ctx, tokenID); err != nil {
-		h.logger.Error("revoking token", "error", err)
+		h.logger.ErrorContext(ctx, "revoking token", "error", err)
 		http.Error(w, "Failed to revoke token", http.StatusInternalServerError)
 		return
 	}
@@ -385,14 +385,14 @@ func (h *Handler) handleAdminResetPassword(w http.ResponseWriter, r *http.Reques
 
 	hash, err := auth.HashPassword(newPassword)
 	if err != nil {
-		h.logger.Error("hashing password", "error", err)
+		h.logger.ErrorContext(ctx, "hashing password", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	user.Password = &hash
 	if err := h.users.Update(ctx, user); err != nil {
-		h.logger.Error("updating user password", "error", err)
+		h.logger.ErrorContext(ctx, "updating user password", "error", err)
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)
 		return
 	}
@@ -410,7 +410,7 @@ func (h *Handler) handleAdminDeleteRobot(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := h.users.Delete(ctx, id); err != nil {
-		h.logger.Error("deleting robot", "error", err)
+		h.logger.ErrorContext(ctx, "deleting robot", "error", err)
 		http.Error(w, "Failed to delete robot", http.StatusInternalServerError)
 		return
 	}

@@ -30,7 +30,7 @@ func (h *Handler) handleAdminAccessGroups(w http.ResponseWriter, r *http.Request
 
 	groups, err := h.accessGroups.List(ctx)
 	if err != nil {
-		h.logger.Error("listing access groups", "error", err)
+		h.logger.ErrorContext(ctx, "listing access groups", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -39,11 +39,11 @@ func (h *Handler) handleAdminAccessGroups(w http.ResponseWriter, r *http.Request
 	for _, g := range groups {
 		members, err := h.accessGroups.ListMembers(ctx, g.ID)
 		if err != nil {
-			h.logger.Error("listing access group members", "group_id", g.ID, "error", err)
+			h.logger.ErrorContext(ctx, "listing access group members", "group_id", g.ID, "error", err)
 		}
 		count, err := h.accessGroups.CountGrants(ctx, g.ID)
 		if err != nil {
-			h.logger.Error("counting grants for access group", "group_id", g.ID, "error", err)
+			h.logger.ErrorContext(ctx, "counting grants for access group", "group_id", g.ID, "error", err)
 		}
 		views = append(views, accessGroupView{Group: g, Members: members, GrantCount: count})
 	}
@@ -73,7 +73,7 @@ func (h *Handler) handleAdminCreateAccessGroup(w http.ResponseWriter, r *http.Re
 
 	group := &database.AccessGroup{Name: name, Description: strings.TrimSpace(r.FormValue("description"))}
 	if err := h.accessGroups.Create(ctx, group); err != nil {
-		h.logger.Error("creating access group", "name", name, "error", err)
+		h.logger.ErrorContext(ctx, "creating access group", "name", name, "error", err)
 		h.accessGroupError(w, r, "Could not create that group. The name may already be taken.")
 		return
 	}
@@ -106,7 +106,7 @@ func (h *Handler) handleAdminUpdateAccessGroup(w http.ResponseWriter, r *http.Re
 	group.Description = strings.TrimSpace(r.FormValue("description"))
 
 	if err := h.accessGroups.Update(ctx, group); err != nil {
-		h.logger.Error("updating access group", "group_id", id, "error", err)
+		h.logger.ErrorContext(ctx, "updating access group", "group_id", id, "error", err)
 		h.accessGroupError(w, r, "Could not rename that group. The name may already be taken.")
 		return
 	}
@@ -122,7 +122,7 @@ func (h *Handler) handleAdminDeleteAccessGroup(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err := h.accessGroups.Delete(ctx, id); err != nil {
-		h.logger.Error("deleting access group", "group_id", id, "error", err)
+		h.logger.ErrorContext(ctx, "deleting access group", "group_id", id, "error", err)
 		h.accessGroupError(w, r, "Could not delete that group.")
 		return
 	}
@@ -154,7 +154,7 @@ func (h *Handler) handleAdminAddAccessGroupMember(w http.ResponseWriter, r *http
 
 	member := &database.AccessGroupMember{GroupID: groupID, SubjectType: subjectType, SubjectIdentifier: identifier}
 	if err := h.accessGroups.AddMember(ctx, member); err != nil {
-		h.logger.Error("adding access group member", "group_id", groupID, "error", err)
+		h.logger.ErrorContext(ctx, "adding access group member", "group_id", groupID, "error", err)
 		h.accessGroupError(w, r, "Could not add that member. They may already be in the group.")
 		return
 	}
@@ -170,7 +170,7 @@ func (h *Handler) handleAdminDeleteAccessGroupMember(w http.ResponseWriter, r *h
 		return
 	}
 	if err := h.accessGroups.RemoveMember(ctx, memberID); err != nil {
-		h.logger.Error("removing access group member", "member_id", memberID, "error", err)
+		h.logger.ErrorContext(ctx, "removing access group member", "member_id", memberID, "error", err)
 		h.accessGroupError(w, r, "Could not remove that member.")
 		return
 	}
