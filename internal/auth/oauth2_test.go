@@ -36,7 +36,7 @@ func TestOAuth2StateGeneration(t *testing.T) {
 		TokenURL: "http://localhost/token",
 	}, nil, nil)
 
-	url, err := auth.GenerateAuthURL()
+	url, err := auth.GenerateAuthURL("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestOAuth2StateValidation(t *testing.T) {
 	}, nil, nil)
 
 	// Generate a state
-	url, _ := auth.GenerateAuthURL()
+	url, _ := auth.GenerateAuthURL("")
 
 	// Extract state from URL
 	parts := strings.Split(url, "state=")
@@ -66,17 +66,17 @@ func TestOAuth2StateValidation(t *testing.T) {
 	state := strings.Split(parts[1], "&")[0]
 
 	// Valid state should be consumed
-	if _, ok := auth.ConsumeState(state); !ok {
+	if _, _, ok := auth.ConsumeState(state); !ok {
 		t.Error("expected state to be valid")
 	}
 
 	// Same state should not be valid again (consumed)
-	if _, ok := auth.ConsumeState(state); ok {
+	if _, _, ok := auth.ConsumeState(state); ok {
 		t.Error("expected state to be consumed")
 	}
 
 	// Unknown state should not be valid
-	if _, ok := auth.ConsumeState("unknown-state"); ok {
+	if _, _, ok := auth.ConsumeState("unknown-state"); ok {
 		t.Error("expected unknown state to be invalid")
 	}
 }
@@ -1136,7 +1136,7 @@ func TestOAuth2StateNotConsumedOnError(t *testing.T) {
 	}
 
 	// Generate state
-	url, _ := auth.GenerateAuthURL()
+	url, _ := auth.GenerateAuthURL("")
 	parts := strings.Split(url, "state=")
 	state := strings.Split(parts[1], "&")[0]
 
@@ -1158,7 +1158,7 @@ func TestOAuth2StateNotConsumedOnError(t *testing.T) {
 	}
 
 	// State should still be valid (not consumed by HandleCallback)
-	if _, ok := auth.ConsumeState(state); !ok {
+	if _, _, ok := auth.ConsumeState(state); !ok {
 		t.Error("state should still be valid after failed callback")
 	}
 }
