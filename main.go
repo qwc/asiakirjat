@@ -21,6 +21,7 @@ import (
 	"github.com/qwc/asiakirjat/internal/docs"
 	"github.com/qwc/asiakirjat/internal/docs/builtin"
 	"github.com/qwc/asiakirjat/internal/handler"
+	"github.com/qwc/asiakirjat/internal/logging"
 	"github.com/qwc/asiakirjat/internal/projects"
 	"github.com/qwc/asiakirjat/internal/store"
 	sqlstore "github.com/qwc/asiakirjat/internal/store/sql"
@@ -47,25 +48,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	logLevel := slog.LevelInfo
-	if cfg.Server.LogLevel != "" {
-		switch strings.ToLower(cfg.Server.LogLevel) {
-		case "debug":
-			logLevel = slog.LevelDebug
-		case "info":
-			logLevel = slog.LevelInfo
-		case "warn", "warning":
-			logLevel = slog.LevelWarn
-		case "error":
-			logLevel = slog.LevelError
-		default:
-			slog.Warn("unknown log_level, defaulting to info", "log_level", cfg.Server.LogLevel)
-		}
+	logLevel, levelErr := logging.ParseLevel(cfg.Server.LogLevel)
+	logger, err := logging.New(os.Stdout, logLevel, cfg.Server.LogFormat, version)
+	if err != nil {
+		slog.Error("invalid server.log_format", "error", err)
+		os.Exit(1)
 	}
-
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: logLevel,
-	}))
+	if levelErr != nil {
+		// Lenient, as before: a typo in the level should not keep the server down.
+		logger.Warn("defaulting to info", "error", levelErr)
+	}
 	slog.SetDefault(logger)
 
 	// Ensure database directory exists (SQLite needs it before opening)
