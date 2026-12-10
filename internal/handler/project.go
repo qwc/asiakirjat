@@ -5,6 +5,7 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -142,11 +143,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 			h.logger.Error("listing upload logs", "error", err)
 		} else {
 			// Build user lookup
-			users, _ := h.users.List(ctx)
-			userNames := make(map[int64]string)
-			for _, u := range users {
-				userNames[u.ID] = u.Username
-			}
+			users := h.usersByID(ctx)
 
 			type logView struct {
 				VersionTag  string
@@ -161,8 +158,8 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 			for _, l := range logs {
 				username := "(deleted user)"
 				if l.UploadedBy != nil {
-					if name, ok := userNames[*l.UploadedBy]; ok {
-						username = name
+					if u, ok := users[*l.UploadedBy]; ok {
+						username = u.Username
 					}
 				}
 				logViews = append(logViews, logView{
@@ -300,15 +297,14 @@ func (h *Handler) renderProjectTokens(w http.ResponseWriter, r *http.Request, pr
 		return
 	}
 
-	users, _ := h.users.List(ctx)
-	byID := make(map[int64]database.User, len(users))
+	byID := h.usersByID(ctx)
 	var robots []database.User
-	for _, u := range users {
-		byID[u.ID] = u
+	for _, u := range byID {
 		if u.IsRobot {
 			robots = append(robots, u)
 		}
 	}
+	sort.Slice(robots, func(i, j int) bool { return robots[i].Username < robots[j].Username })
 
 	views := make([]projectTokenView, 0, len(tokens))
 	for _, t := range tokens {

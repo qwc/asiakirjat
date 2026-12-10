@@ -39,10 +39,8 @@ func (h *Handler) handleAdminProjects(w http.ResponseWriter, r *http.Request) {
 	// Resolve creator IDs to usernames for the "Created by" column. Build the
 	// lookup from the full user list once.
 	userMap := make(map[int64]string)
-	if allUsers, err := h.users.List(ctx); err == nil {
-		for _, u := range allUsers {
-			userMap[u.ID] = u.Username
-		}
+	for id, u := range h.usersByID(ctx) {
+		userMap[id] = u.Username
 	}
 
 	// projectView decorates a project with its creator name and whether the
@@ -187,8 +185,8 @@ func (h *Handler) handleAdminEditProject(w http.ResponseWriter, r *http.Request)
 	var accessViews []accessView
 	hasSyncedAccess := false
 	userMap := make(map[int64]string)
-	for _, u := range users {
-		userMap[u.ID] = u.Username
+	for id, u := range h.usersByID(ctx) {
+		userMap[id] = u.Username
 	}
 	for _, a := range accessList {
 		if a.Source != database.AccessSourceManual {
