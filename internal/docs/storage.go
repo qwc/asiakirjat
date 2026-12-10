@@ -22,6 +22,8 @@ type Storage interface {
 	EnsureProjectDir(slug string) error
 	EnsureVersionDir(slug, tag string) error
 	VersionExists(slug, tag string) bool
+	StageVersion(slug, tag string) (string, error)
+	CommitVersion(slug, tag, staged string) error
 	DeleteVersion(slug, tag string) error
 	DeleteProject(slug string) error
 	MoveProject(oldSlug, newSlug string) error
@@ -67,6 +69,67 @@ func (s *FilesystemStorage) VersionExists(slug, tag string) bool {
 	path := s.VersionPath(slug, tag)
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+// StageVersion creates an empty directory to build a new upload of a version
+// in. It sits inside the project directory, so CommitVersion can move it into
+// place with a rename on the same filesystem. Its name starts with a dot, and
+// a version tag cannot, so it never collides with or is served as a version.
+//
+// Extracting straight into the version directory kept files the new archive
+// no longer has (issue #172), and cleaning up after a failed extraction there
+// removed the previous upload along with it (issue #173).
+func (s *FilesystemStorage) StageVersion(slug, tag string) (string, error) {
+	if err := s.EnsureProjectDir(slug); err != nil {
+		return "", err
+	}
+	staged, err := os.MkdirTemp(s.ProjectPath(slug), ".upload-"+tag+"-")
+	if err != nil {
+		return "", fmt.Errorf("creating staging directory: %w", err)
+	}
+	return staged, nil
+}
+
+// ErrStaleVersionLeftover reports that CommitVersion put the new content in
+// place but could not remove the previous content it moved aside. The version
+// serves the new upload; only disk space is lost.
+var ErrStaleVersionLeftover = errors.New("previous version content could not be removed")
+
+// CommitVersion makes a directory from StageVersion the version's content,
+// replacing whatever the version held before. On failure the previous content
+// is put back and the staged directory is left for the caller to remove.
+func (s *FilesystemStorage) CommitVersion(slug, tag, staged string) error {
+	dest := s.VersionPath(slug, tag)
+
+	var aside string
+	if _, err := os.Lstat(dest); err == nil {
+		aside, err = os.MkdirTemp(s.ProjectPath(slug), ".replaced-"+tag+"-")
+		if err != nil {
+			return fmt.Errorf("preparing to replace version: %w", err)
+		}
+		if err := os.Rename(dest, filepath.Join(aside, tag)); err != nil {
+			os.Remove(aside)
+			return fmt.Errorf("moving previous version aside: %w", err)
+		}
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("checking version directory: %w", err)
+	}
+
+	if err := os.Rename(staged, dest); err != nil {
+		if aside != "" {
+			if restoreErr := os.Rename(filepath.Join(aside, tag), dest); restoreErr == nil {
+				os.Remove(aside)
+			}
+		}
+		return fmt.Errorf("moving upload into place: %w", err)
+	}
+
+	if aside != "" {
+		if err := os.RemoveAll(aside); err != nil {
+			return fmt.Errorf("%w: %s: %v", ErrStaleVersionLeftover, aside, err)
+		}
+	}
+	return nil
 }
 
 func (s *FilesystemStorage) DeleteVersion(slug, tag string) error {
