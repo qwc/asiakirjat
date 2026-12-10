@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/qwc/asiakirjat/internal/database"
+	"github.com/qwc/asiakirjat/internal/logging"
 	"github.com/qwc/asiakirjat/internal/store"
 )
 
@@ -80,6 +81,7 @@ func (a *TokenAuthenticator) authenticateRequestInternal(r *http.Request) (*data
 		return nil, nil
 	}
 
+	logging.SetUser(r.Context(), user.Username)
 	return user, token
 }
 
