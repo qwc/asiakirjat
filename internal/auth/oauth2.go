@@ -186,13 +186,13 @@ func (a *OAuth2Authenticator) HandleCallback(ctx context.Context, code, codeVeri
 	}
 
 	// Determine role from group membership (if configured)
-	a.logger.Debug("OAuth2 user groups", "username", username, "groups", groups)
+	a.logger.DebugContext(ctx, "OAuth2 user groups", "user", username, "groups", groups)
 	role, allowed := a.mapGroupsToRole(groups)
 	if !allowed {
-		a.logger.Debug("OAuth2 user not in any allowed group", "username", username, "admin_group", a.cfg.AdminGroup, "editor_group", a.cfg.EditorGroup, "viewer_group", a.cfg.ViewerGroup)
+		a.logger.DebugContext(ctx, "OAuth2 user not in any allowed group", "user", username, "admin_group", a.cfg.AdminGroup, "editor_group", a.cfg.EditorGroup, "viewer_group", a.cfg.ViewerGroup)
 		return nil, fmt.Errorf("user not in any allowed group")
 	}
-	a.logger.Debug("OAuth2 role resolved", "username", username, "role", role)
+	a.logger.DebugContext(ctx, "OAuth2 role resolved", "user", username, "role", role)
 
 	// Auto-provision or update user
 	user, err := a.provisionUser(ctx, username, userInfo.Email, role)
@@ -203,28 +203,28 @@ func (a *OAuth2Authenticator) HandleCallback(ctx context.Context, code, codeVeri
 	// Sync project access based on group mappings
 	if a.access != nil && a.groupMappings != nil {
 		if err := a.syncProjectAccess(ctx, user, groups); err != nil {
-			a.logger.Warn("syncing OAuth2 project access", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing OAuth2 project access", "user", username, "error", err)
 		}
 	}
 
 	// Sync global access based on group membership
 	if a.globalAccess != nil {
 		if err := a.syncGlobalAccess(ctx, user, groups); err != nil {
-			a.logger.Warn("syncing OAuth2 global access", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing OAuth2 global access", "user", username, "error", err)
 		}
 	}
 
 	// Sync named access list membership for the user's groups
 	if a.accessLists != nil {
 		if err := syncAccessListGrants(ctx, a.accessLists, a.logger, user, groups, database.SubjectTypeOAuth2Group, "oauth2"); err != nil {
-			a.logger.Warn("syncing OAuth2 access lists", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing OAuth2 access lists", "user", username, "error", err)
 		}
 	}
 
 	// Record access group membership for the unified model (#150, #151).
 	if a.accessGroups != nil {
 		if err := syncAccessGroupMembership(ctx, a.accessGroups, a.logger, user, groups, database.SubjectTypeOAuth2Group, "oauth2"); err != nil {
-			a.logger.Warn("syncing OAuth2 access groups", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing OAuth2 access groups", "user", username, "error", err)
 		}
 	}
 
@@ -366,7 +366,7 @@ func (a *OAuth2Authenticator) provisionUser(ctx context.Context, username, email
 		if existing.Email != email && email != "" {
 			existing.Email = email
 			if err := a.users.Update(ctx, existing); err != nil {
-				a.logger.Warn("updating OAuth2 user", "username", username, "error", err)
+				a.logger.WarnContext(ctx, "updating OAuth2 user", "user", username, "error", err)
 			}
 		}
 		return existing, nil
@@ -383,7 +383,7 @@ func (a *OAuth2Authenticator) provisionUser(ctx context.Context, username, email
 		return nil, fmt.Errorf("creating OAuth2 user: %w", err)
 	}
 
-	a.logger.Info("auto-provisioned OAuth2 user", "username", username, "role", role)
+	a.logger.InfoContext(ctx, "auto-provisioned OAuth2 user", "user", username, "role", role)
 	return user, nil
 }
 
@@ -396,11 +396,11 @@ func (a *OAuth2Authenticator) syncProjectAccess(ctx context.Context, user *datab
 	}
 
 	if len(mappings) == 0 {
-		a.logger.Debug("no OAuth2 group mappings configured, skipping project access sync", "username", user.Username)
+		a.logger.DebugContext(ctx, "no OAuth2 group mappings configured, skipping project access sync", "user", user.Username)
 		return nil
 	}
 
-	a.logger.Debug("syncing OAuth2 project access", "username", user.Username, "mappings_count", len(mappings), "user_groups", groups)
+	a.logger.DebugContext(ctx, "syncing OAuth2 project access", "user", user.Username, "mappings_count", len(mappings), "user_groups", groups)
 
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
@@ -413,7 +413,7 @@ func (a *OAuth2Authenticator) syncProjectAccess(ctx context.Context, user *datab
 
 	for _, mapping := range mappings {
 		matched := userGroups[strings.ToLower(mapping.GroupIdentifier)]
-		a.logger.Debug("OAuth2 group mapping check", "username", user.Username, "group", mapping.GroupIdentifier, "project_id", mapping.ProjectID, "role", mapping.Role, "matched", matched)
+		a.logger.DebugContext(ctx, "OAuth2 group mapping check", "user", user.Username, "group", mapping.GroupIdentifier, "project_id", mapping.ProjectID, "role", mapping.Role, "matched", matched)
 		if matched {
 			currentRole := grantedProjects[mapping.ProjectID]
 			if roleHigher(mapping.Role, currentRole) {
@@ -436,7 +436,7 @@ func (a *OAuth2Authenticator) syncProjectAccess(ctx context.Context, user *datab
 	// Grant new or update existing access
 	for projectID, role := range grantedProjects {
 		if existingRole, exists := existingProjects[projectID]; !exists || existingRole != role {
-			a.logger.Debug("granting OAuth2 project access", "username", user.Username, "project_id", projectID, "role", role)
+			a.logger.DebugContext(ctx, "granting OAuth2 project access", "user", user.Username, "project_id", projectID, "role", role)
 			access := &database.ProjectAccess{
 				ProjectID: projectID,
 				UserID:    user.ID,
@@ -444,7 +444,7 @@ func (a *OAuth2Authenticator) syncProjectAccess(ctx context.Context, user *datab
 				Source:    "oauth2",
 			}
 			if err := a.access.Grant(ctx, access); err != nil {
-				a.logger.Warn("granting OAuth2 project access", "project_id", projectID, "error", err)
+				a.logger.WarnContext(ctx, "granting OAuth2 project access", "project_id", projectID, "error", err)
 			}
 		}
 	}
@@ -452,14 +452,14 @@ func (a *OAuth2Authenticator) syncProjectAccess(ctx context.Context, user *datab
 	// Revoke access for projects no longer granted by OAuth2
 	for projectID := range existingProjects {
 		if _, shouldHave := grantedProjects[projectID]; !shouldHave {
-			a.logger.Debug("revoking OAuth2 project access", "username", user.Username, "project_id", projectID)
+			a.logger.DebugContext(ctx, "revoking OAuth2 project access", "user", user.Username, "project_id", projectID)
 			if err := a.access.RevokeBySource(ctx, projectID, user.ID, "oauth2"); err != nil {
-				a.logger.Warn("revoking OAuth2 project access", "project_id", projectID, "error", err)
+				a.logger.WarnContext(ctx, "revoking OAuth2 project access", "project_id", projectID, "error", err)
 			}
 		}
 	}
 
-	a.logger.Debug("OAuth2 project access sync complete", "username", user.Username, "granted_projects", len(grantedProjects))
+	a.logger.DebugContext(ctx, "OAuth2 project access sync complete", "user", user.Username, "granted_projects", len(grantedProjects))
 	return nil
 }
 
@@ -471,7 +471,7 @@ func (a *OAuth2Authenticator) syncGlobalAccess(ctx context.Context, user *databa
 		return fmt.Errorf("listing global access rules: %w", err)
 	}
 
-	a.logger.Debug("syncing OAuth2 global access", "username", user.Username, "rules_count", len(rules), "user_groups", groups)
+	a.logger.DebugContext(ctx, "syncing OAuth2 global access", "user", user.Username, "rules_count", len(rules), "user_groups", groups)
 
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
@@ -486,7 +486,7 @@ func (a *OAuth2Authenticator) syncGlobalAccess(ctx context.Context, user *databa
 			continue
 		}
 		matched := userGroups[strings.ToLower(rule.SubjectIdentifier)]
-		a.logger.Debug("global access rule check", "username", user.Username, "rule_subject", rule.SubjectIdentifier, "rule_role", rule.Role, "matched", matched)
+		a.logger.DebugContext(ctx, "global access rule check", "user", user.Username, "rule_subject", rule.SubjectIdentifier, "rule_role", rule.Role, "matched", matched)
 		if matched {
 			if roleHigher(rule.Role, bestRole) {
 				bestRole = rule.Role
@@ -495,7 +495,7 @@ func (a *OAuth2Authenticator) syncGlobalAccess(ctx context.Context, user *databa
 	}
 
 	if bestRole != "" {
-		a.logger.Debug("granting global access", "username", user.Username, "role", bestRole, "source", "oauth2")
+		a.logger.DebugContext(ctx, "granting global access", "user", user.Username, "role", bestRole, "source", "oauth2")
 		grant := &database.GlobalAccessGrant{
 			UserID: user.ID,
 			Role:   bestRole,
@@ -505,7 +505,7 @@ func (a *OAuth2Authenticator) syncGlobalAccess(ctx context.Context, user *databa
 			return fmt.Errorf("upserting global access grant: %w", err)
 		}
 	} else {
-		a.logger.Debug("no matching global access rules, removing OAuth2 grants", "username", user.Username)
+		a.logger.DebugContext(ctx, "no matching global access rules, removing OAuth2 grants", "user", user.Username)
 		if err := a.globalAccess.DeleteGrantsBySource(ctx, user.ID, "oauth2"); err != nil {
 			return fmt.Errorf("deleting global access grants: %w", err)
 		}

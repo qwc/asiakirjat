@@ -63,12 +63,12 @@ func syncAccessListGrants(
 		if existingRoles[listID] == role {
 			continue
 		}
-		logger.Debug("granting access list membership",
-			"username", user.Username, "list_id", listID, "role", role, "source", source)
+		logger.DebugContext(ctx, "granting access list membership",
+			"user", user.Username, "list_id", listID, "role", role, "source", source)
 		if err := lists.UpsertGrant(ctx, &database.AccessListGrant{
 			ListID: listID, UserID: user.ID, Role: role, Source: source,
 		}); err != nil {
-			logger.Warn("granting access list membership", "list_id", listID, "error", err)
+			logger.WarnContext(ctx, "granting access list membership", "list_id", listID, "error", err)
 		}
 	}
 
@@ -79,10 +79,10 @@ func syncAccessListGrants(
 		if _, keep := desired[listID]; keep {
 			continue
 		}
-		logger.Debug("revoking access list membership",
-			"username", user.Username, "list_id", listID, "source", source)
+		logger.DebugContext(ctx, "revoking access list membership",
+			"user", user.Username, "list_id", listID, "source", source)
 		if err := lists.DeleteGrant(ctx, listID, user.ID, source); err != nil {
-			logger.Warn("revoking access list membership", "list_id", listID, "error", err)
+			logger.WarnContext(ctx, "revoking access list membership", "list_id", listID, "error", err)
 		}
 	}
 

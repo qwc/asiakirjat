@@ -55,8 +55,8 @@ func syncAccessGroupMembership(
 		matched = append(matched, m.GroupID)
 	}
 
-	logger.Debug("resolved access group membership",
-		"username", user.Username, "source", source,
+	logger.DebugContext(ctx, "resolved access group membership",
+		"user", user.Username, "source", source,
 		"provider_groups", len(providerGroups), "access_groups", len(matched))
 
 	// SetResolvedForUser reconciles rather than deleting and re-inserting, so a

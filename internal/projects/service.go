@@ -226,7 +226,7 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*database.Pro
 	}
 
 	if err := s.storage.EnsureProjectDir(opts.Slug); err != nil {
-		s.logger.Error("creating project directory", "slug", opts.Slug, "error", err)
+		s.logger.ErrorContext(ctx, "creating project directory", "project", opts.Slug, "error", err)
 	}
 
 	if opts.Creator != nil &&
@@ -238,7 +238,7 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*database.Pro
 			Role:      "editor",
 		}
 		if err := s.access.Grant(ctx, grant); err != nil {
-			s.logger.Error("auto-granting creator access", "slug", opts.Slug, "user", opts.Creator.Username, "error", err)
+			s.logger.ErrorContext(ctx, "auto-granting creator access", "project", opts.Slug, "user", opts.Creator.Username, "error", err)
 		}
 	}
 
@@ -256,7 +256,7 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*database.Pro
 			ProjectID: &project.ID,
 			Role:      database.GrantRoleAdmin,
 		}); err != nil {
-			s.logger.Error("granting creator admin of new project", "slug", opts.Slug, "user", opts.Creator.Username, "error", err)
+			s.logger.ErrorContext(ctx, "granting creator admin of new project", "project", opts.Slug, "user", opts.Creator.Username, "error", err)
 		}
 	}
 
@@ -308,12 +308,12 @@ func (s *Service) Update(ctx context.Context, project *database.Project, oldSlug
 		// files instead of a path that was never populated.
 		project.Slug = oldSlug
 		if rbErr := s.projects.Update(ctx, project); rbErr != nil {
-			s.logger.Error("rolling back slug after failed storage move",
+			s.logger.ErrorContext(ctx, "rolling back slug after failed storage move",
 				"project", project.ID, "error", rbErr)
 		}
 		if errors.Is(err, docs.ErrNoSourceDir) {
-			s.logger.Error("refusing rename: project has versions but no storage directory",
-				"project", project.ID, "slug", oldSlug,
+			s.logger.ErrorContext(ctx, "refusing rename: project has versions but no storage directory",
+				"project", project.ID, "project", oldSlug,
 				"expected_path", s.storage.ProjectPath(oldSlug))
 			return fmt.Errorf("%w: %s", ErrStorageMissing, oldSlug)
 		}
@@ -324,8 +324,8 @@ func (s *Service) Update(ctx context.Context, project *database.Project, oldSlug
 	// from the slug and doesn't consult StoragePath, so a failure here only
 	// affects reindexing — log and carry on rather than fail the rename.
 	if err := s.rewriteVersionPaths(ctx, project); err != nil {
-		s.logger.Error("rewriting version storage paths after rename",
-			"project", project.ID, "slug", project.Slug, "error", err)
+		s.logger.ErrorContext(ctx, "rewriting version storage paths after rename",
+			"project", project.ID, "project", project.Slug, "error", err)
 	}
 
 	return nil
@@ -337,7 +337,7 @@ func (s *Service) Update(ctx context.Context, project *database.Project, oldSlug
 func (s *Service) hasVersions(ctx context.Context, projectID int64) bool {
 	versions, err := s.versions.ListByProject(ctx, projectID)
 	if err != nil {
-		s.logger.Error("listing versions while checking storage",
+		s.logger.ErrorContext(ctx, "listing versions while checking storage",
 			"project", projectID, "error", err)
 		return true
 	}

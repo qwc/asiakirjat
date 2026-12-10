@@ -74,7 +74,7 @@ func (c *Checker) listRole(ctx context.Context, user *database.User, project *da
 	}
 	roles, err := c.accessLists.RolesForUser(ctx, user.ID, user.Username)
 	if err != nil {
-		c.logger.Debug("access list lookup failed", "username", user.Username, "project", project.Slug, "error", err)
+		c.logger.DebugContext(ctx, "access list lookup failed", "user", user.Username, "project", project.Slug, "error", err)
 		return ""
 	}
 	return roles[*project.AccessListID]
@@ -116,16 +116,16 @@ func (c *Checker) CanView(ctx context.Context, user *database.User, project *dat
 		return true
 	}
 	if user == nil {
-		c.logger.Debug("access denied: anonymous user, non-public project", "project", project.Slug, "visibility", project.Visibility)
+		c.logger.DebugContext(ctx, "access denied: anonymous user, non-public project", "project", project.Slug, "visibility", project.Visibility)
 		return false
 	}
 	if user.Role == "admin" {
-		c.logger.Debug("access granted: admin user", "username", username, "project", project.Slug)
+		c.logger.DebugContext(ctx, "access granted: admin user", "user", username, "project", project.Slug)
 		return true
 	}
 	if project.Visibility == database.VisibilityPrivate {
 		if role := c.globalRole(ctx, user); role != "" {
-			c.logger.Debug("access granted: global access", "username", username, "project", project.Slug, "global_role", role)
+			c.logger.DebugContext(ctx, "access granted: global access", "user", username, "project", project.Slug, "global_role", role)
 			return true
 		}
 		// Fall through to per-project grant. Same store call as the
@@ -133,15 +133,15 @@ func (c *Checker) CanView(ctx context.Context, user *database.User, project *dat
 		// which gate let the user in.
 		effectiveRole, err := c.access.GetEffectiveRole(ctx, project.ID, user.ID)
 		if err == nil && effectiveRole != "" {
-			c.logger.Debug("access granted: per-project grant on private", "username", username, "project", project.Slug, "effective_role", effectiveRole)
+			c.logger.DebugContext(ctx, "access granted: per-project grant on private", "user", username, "project", project.Slug, "effective_role", effectiveRole)
 			return true
 		}
-		c.logger.Debug("access denied: no global or per-project grant for private project", "username", username, "project", project.Slug, "user_id", user.ID)
+		c.logger.DebugContext(ctx, "access denied: no global or per-project grant for private project", "user", username, "project", project.Slug, "user_id", user.ID)
 		return false
 	}
 	if project.Visibility == database.VisibilityList {
 		if role := c.listRole(ctx, user, project); role != "" {
-			c.logger.Debug("access granted: access list", "username", username, "project", project.Slug, "list_role", role)
+			c.logger.DebugContext(ctx, "access granted: access list", "user", username, "project", project.Slug, "list_role", role)
 			return true
 		}
 		// A per-project grant still counts, matching the private branch:
@@ -149,19 +149,19 @@ func (c *Checker) CanView(ctx context.Context, user *database.User, project *dat
 		// list, never less.
 		effectiveRole, err := c.access.GetEffectiveRole(ctx, project.ID, user.ID)
 		if err == nil && effectiveRole != "" {
-			c.logger.Debug("access granted: per-project grant on list project", "username", username, "project", project.Slug, "effective_role", effectiveRole)
+			c.logger.DebugContext(ctx, "access granted: per-project grant on list project", "user", username, "project", project.Slug, "effective_role", effectiveRole)
 			return true
 		}
-		c.logger.Debug("access denied: not in access list", "username", username, "project", project.Slug, "user_id", user.ID)
+		c.logger.DebugContext(ctx, "access denied: not in access list", "user", username, "project", project.Slug, "user_id", user.ID)
 		return false
 	}
 	// VisibilityCustom: per-project access (manual + LDAP + OAuth2 sources).
 	effectiveRole, err := c.access.GetEffectiveRole(ctx, project.ID, user.ID)
 	allowed := err == nil && effectiveRole != ""
 	if allowed {
-		c.logger.Debug("access granted: project-level access", "username", username, "project", project.Slug, "effective_role", effectiveRole)
+		c.logger.DebugContext(ctx, "access granted: project-level access", "user", username, "project", project.Slug, "effective_role", effectiveRole)
 	} else {
-		c.logger.Debug("access denied: no project-level access", "username", username, "project", project.Slug, "user_id", user.ID)
+		c.logger.DebugContext(ctx, "access denied: no project-level access", "user", username, "project", project.Slug, "user_id", user.ID)
 	}
 	return allowed
 }
@@ -183,31 +183,31 @@ func (c *Checker) CanUpload(ctx context.Context, user *database.User, project *d
 		return false
 	}
 	if user.Role == "admin" || user.Role == "editor" {
-		c.logger.Debug("upload granted: global role", "username", user.Username, "project", project.Slug, "role", user.Role)
+		c.logger.DebugContext(ctx, "upload granted: global role", "user", user.Username, "project", project.Slug, "role", user.Role)
 		return true
 	}
 	if project.Visibility == database.VisibilityPrivate {
 		if role := c.globalRole(ctx, user); role == "editor" {
-			c.logger.Debug("upload granted: global access", "username", user.Username, "project", project.Slug, "global_role", role)
+			c.logger.DebugContext(ctx, "upload granted: global access", "user", user.Username, "project", project.Slug, "global_role", role)
 			return true
 		}
 	}
 	if project.Visibility == database.VisibilityList {
 		if role := c.listRole(ctx, user, project); role == "editor" {
-			c.logger.Debug("upload granted: access list", "username", user.Username, "project", project.Slug, "list_role", role)
+			c.logger.DebugContext(ctx, "upload granted: access list", "user", user.Username, "project", project.Slug, "list_role", role)
 			return true
 		}
 	}
 	effectiveRole, err := c.access.GetEffectiveRole(ctx, project.ID, user.ID)
 	if err != nil {
-		c.logger.Debug("upload denied: error checking project access", "username", user.Username, "project", project.Slug, "error", err)
+		c.logger.DebugContext(ctx, "upload denied: error checking project access", "user", user.Username, "project", project.Slug, "error", err)
 		return false
 	}
 	allowed := effectiveRole == "editor"
 	if allowed {
-		c.logger.Debug("upload granted: project-level access", "username", user.Username, "project", project.Slug, "effective_role", effectiveRole)
+		c.logger.DebugContext(ctx, "upload granted: project-level access", "user", user.Username, "project", project.Slug, "effective_role", effectiveRole)
 	} else {
-		c.logger.Debug("upload denied: insufficient project role", "username", user.Username, "project", project.Slug, "effective_role", effectiveRole)
+		c.logger.DebugContext(ctx, "upload denied: insufficient project role", "user", user.Username, "project", project.Slug, "effective_role", effectiveRole)
 	}
 	return allowed
 }

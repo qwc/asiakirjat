@@ -47,7 +47,7 @@ func MigrateTokenScopes(ctx context.Context, db *sqlx.DB, logger *slog.Logger) e
 		_ = tx.Rollback()
 		done, checkErr := metaFlag(ctx, db, tokenScopesKey)
 		if checkErr == nil && done {
-			logger.Info("token scopes already migrated by another instance")
+			logger.InfoContext(ctx, "token scopes already migrated by another instance")
 			return nil
 		}
 		return fmt.Errorf("claiming token scope migration: %w", err)
@@ -69,6 +69,6 @@ func MigrateTokenScopes(ctx context.Context, db *sqlx.DB, logger *slog.Logger) e
 		return fmt.Errorf("committing token scope migration: %w", err)
 	}
 
-	logger.Info("token scopes backfilled", "may_create", widened)
+	logger.InfoContext(ctx, "token scopes backfilled", "may_create", widened)
 	return nil
 }

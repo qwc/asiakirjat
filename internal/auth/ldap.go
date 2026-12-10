@@ -149,7 +149,7 @@ func (a *LDAPAuthenticator) Authenticate(ctx context.Context, username, password
 	if a.config.RecursiveGroups {
 		memberOf = a.resolveNestedGroups(conn, userDN, memberOf)
 	}
-	a.logger.Debug("LDAP user groups", "username", username, "memberOf", memberOf)
+	a.logger.DebugContext(ctx, "LDAP user groups", "user", username, "memberOf", memberOf)
 
 	// Bind as the user to verify password
 	if err := conn.Bind(userDN, password); err != nil {
@@ -157,10 +157,10 @@ func (a *LDAPAuthenticator) Authenticate(ctx context.Context, username, password
 	}
 	role, allowed := MapGroupToRole(memberOf, a.config.AdminGroup, a.config.EditorGroup, a.config.ViewerGroup)
 	if !allowed {
-		a.logger.Debug("LDAP user not in any allowed group", "username", username, "admin_group", a.config.AdminGroup, "editor_group", a.config.EditorGroup, "viewer_group", a.config.ViewerGroup)
+		a.logger.DebugContext(ctx, "LDAP user not in any allowed group", "user", username, "admin_group", a.config.AdminGroup, "editor_group", a.config.EditorGroup, "viewer_group", a.config.ViewerGroup)
 		return nil, fmt.Errorf("user not in any allowed group")
 	}
-	a.logger.Debug("LDAP role resolved", "username", username, "role", role)
+	a.logger.DebugContext(ctx, "LDAP role resolved", "user", username, "role", role)
 
 	email := entry.GetAttributeValue("mail")
 
@@ -173,28 +173,28 @@ func (a *LDAPAuthenticator) Authenticate(ctx context.Context, username, password
 	// Sync project access based on group mappings
 	if a.access != nil && a.groupMappings != nil {
 		if err := a.syncProjectAccess(ctx, user, memberOf); err != nil {
-			a.logger.Warn("syncing LDAP project access", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing LDAP project access", "user", username, "error", err)
 		}
 	}
 
 	// Sync global access based on group membership
 	if a.globalAccess != nil {
 		if err := a.syncGlobalAccess(ctx, user, memberOf); err != nil {
-			a.logger.Warn("syncing LDAP global access", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing LDAP global access", "user", username, "error", err)
 		}
 	}
 
 	// Sync named access list membership for the user's groups
 	if a.accessLists != nil {
 		if err := syncAccessListGrants(ctx, a.accessLists, a.logger, user, memberOf, database.SubjectTypeLDAPGroup, "ldap"); err != nil {
-			a.logger.Warn("syncing LDAP access lists", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing LDAP access lists", "user", username, "error", err)
 		}
 	}
 
 	// Record access group membership for the unified model (#150, #151).
 	if a.accessGroups != nil {
 		if err := syncAccessGroupMembership(ctx, a.accessGroups, a.logger, user, memberOf, database.SubjectTypeLDAPGroup, "ldap"); err != nil {
-			a.logger.Warn("syncing LDAP access groups", "username", username, "error", err)
+			a.logger.WarnContext(ctx, "syncing LDAP access groups", "user", username, "error", err)
 		}
 	}
 
@@ -216,7 +216,7 @@ func (a *LDAPAuthenticator) provisionUser(ctx context.Context, username, email, 
 		if existing.Email != email {
 			existing.Email = email
 			if err := a.users.Update(ctx, existing); err != nil {
-				a.logger.Warn("updating LDAP user", "username", username, "error", err)
+				a.logger.WarnContext(ctx, "updating LDAP user", "user", username, "error", err)
 			}
 		}
 		return existing, nil
@@ -233,7 +233,7 @@ func (a *LDAPAuthenticator) provisionUser(ctx context.Context, username, email, 
 		return nil, fmt.Errorf("creating LDAP user: %w", err)
 	}
 
-	a.logger.Info("auto-provisioned LDAP user", "username", username, "role", role)
+	a.logger.InfoContext(ctx, "auto-provisioned LDAP user", "user", username, "role", role)
 	return user, nil
 }
 
@@ -247,11 +247,11 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 	}
 
 	if len(mappings) == 0 {
-		a.logger.Debug("no LDAP group mappings configured, skipping project access sync", "username", user.Username)
+		a.logger.DebugContext(ctx, "no LDAP group mappings configured, skipping project access sync", "user", user.Username)
 		return nil
 	}
 
-	a.logger.Debug("syncing LDAP project access", "username", user.Username, "mappings_count", len(mappings), "user_groups", memberOf)
+	a.logger.DebugContext(ctx, "syncing LDAP project access", "user", user.Username, "mappings_count", len(mappings), "user_groups", memberOf)
 
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
@@ -264,7 +264,7 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 
 	for _, mapping := range mappings {
 		matched := userGroups[ldapDNKey(mapping.GroupIdentifier)]
-		a.logger.Debug("LDAP group mapping check", "username", user.Username, "group", mapping.GroupIdentifier, "project_id", mapping.ProjectID, "role", mapping.Role, "matched", matched)
+		a.logger.DebugContext(ctx, "LDAP group mapping check", "user", user.Username, "group", mapping.GroupIdentifier, "project_id", mapping.ProjectID, "role", mapping.Role, "matched", matched)
 		if matched {
 			currentRole := grantedProjects[mapping.ProjectID]
 			if roleHigher(mapping.Role, currentRole) {
@@ -287,7 +287,7 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 	// Grant new or update existing access
 	for projectID, role := range grantedProjects {
 		if existingRole, exists := existingProjects[projectID]; !exists || existingRole != role {
-			a.logger.Debug("granting LDAP project access", "username", user.Username, "project_id", projectID, "role", role)
+			a.logger.DebugContext(ctx, "granting LDAP project access", "user", user.Username, "project_id", projectID, "role", role)
 			access := &database.ProjectAccess{
 				ProjectID: projectID,
 				UserID:    user.ID,
@@ -295,7 +295,7 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 				Source:    "ldap",
 			}
 			if err := a.access.Grant(ctx, access); err != nil {
-				a.logger.Warn("granting LDAP project access", "project_id", projectID, "error", err)
+				a.logger.WarnContext(ctx, "granting LDAP project access", "project_id", projectID, "error", err)
 			}
 		}
 	}
@@ -303,14 +303,14 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 	// Revoke access for projects no longer granted by LDAP
 	for projectID := range existingProjects {
 		if _, shouldHave := grantedProjects[projectID]; !shouldHave {
-			a.logger.Debug("revoking LDAP project access", "username", user.Username, "project_id", projectID)
+			a.logger.DebugContext(ctx, "revoking LDAP project access", "user", user.Username, "project_id", projectID)
 			if err := a.access.RevokeBySource(ctx, projectID, user.ID, "ldap"); err != nil {
-				a.logger.Warn("revoking LDAP project access", "project_id", projectID, "error", err)
+				a.logger.WarnContext(ctx, "revoking LDAP project access", "project_id", projectID, "error", err)
 			}
 		}
 	}
 
-	a.logger.Debug("LDAP project access sync complete", "username", user.Username, "granted_projects", len(grantedProjects))
+	a.logger.DebugContext(ctx, "LDAP project access sync complete", "user", user.Username, "granted_projects", len(grantedProjects))
 	return nil
 }
 
@@ -322,7 +322,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 		return fmt.Errorf("listing global access rules: %w", err)
 	}
 
-	a.logger.Debug("syncing LDAP global access", "username", user.Username, "rules_count", len(rules), "user_groups", memberOf)
+	a.logger.DebugContext(ctx, "syncing LDAP global access", "user", user.Username, "rules_count", len(rules), "user_groups", memberOf)
 
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
@@ -337,7 +337,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 			continue
 		}
 		matched := userGroups[ldapDNKey(rule.SubjectIdentifier)]
-		a.logger.Debug("global access rule check", "username", user.Username, "rule_subject", rule.SubjectIdentifier, "rule_role", rule.Role, "matched", matched)
+		a.logger.DebugContext(ctx, "global access rule check", "user", user.Username, "rule_subject", rule.SubjectIdentifier, "rule_role", rule.Role, "matched", matched)
 		if matched {
 			if roleHigher(rule.Role, bestRole) {
 				bestRole = rule.Role
@@ -346,7 +346,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 	}
 
 	if bestRole != "" {
-		a.logger.Debug("granting global access", "username", user.Username, "role", bestRole, "source", "ldap")
+		a.logger.DebugContext(ctx, "granting global access", "user", user.Username, "role", bestRole, "source", "ldap")
 		grant := &database.GlobalAccessGrant{
 			UserID: user.ID,
 			Role:   bestRole,
@@ -356,7 +356,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 			return fmt.Errorf("upserting global access grant: %w", err)
 		}
 	} else {
-		a.logger.Debug("no matching global access rules, removing LDAP grants", "username", user.Username)
+		a.logger.DebugContext(ctx, "no matching global access rules, removing LDAP grants", "user", user.Username)
 		if err := a.globalAccess.DeleteGrantsBySource(ctx, user.ID, "ldap"); err != nil {
 			return fmt.Errorf("deleting global access grants: %w", err)
 		}

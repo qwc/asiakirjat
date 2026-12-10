@@ -42,20 +42,20 @@ func (s *Service) ReconcileStorage(ctx context.Context) (int, error) {
 		// Reuse MoveProject so the destination-exists guard applies here too.
 		oldSlug := filepath.Base(source)
 		if err := s.storage.MoveProject(oldSlug, p.Slug); err != nil {
-			s.logger.Error("reconciling project storage",
-				"project", p.ID, "slug", p.Slug, "from", source, "error", err)
+			s.logger.ErrorContext(ctx, "reconciling project storage",
+				"project", p.ID, "project", p.Slug, "from", source, "error", err)
 			continue
 		}
 
 		if err := s.rewriteVersionPaths(ctx, p); err != nil {
 			// The files are in the right place now, which is what serving
 			// depends on; stale StoragePath values only affect reindexing.
-			s.logger.Error("rewriting version paths after reconcile",
-				"project", p.ID, "slug", p.Slug, "error", err)
+			s.logger.ErrorContext(ctx, "rewriting version paths after reconcile",
+				"project", p.ID, "project", p.Slug, "error", err)
 		}
 
-		s.logger.Warn("repaired project storage left behind by an older rename",
-			"project", p.ID, "slug", p.Slug,
+		s.logger.WarnContext(ctx, "repaired project storage left behind by an older rename",
+			"project", p.ID, "project", p.Slug,
 			"moved_from", source, "moved_to", s.storage.ProjectPath(p.Slug))
 		repaired++
 	}
@@ -69,7 +69,7 @@ func (s *Service) ReconcileStorage(ctx context.Context) (int, error) {
 func (s *Service) divorcedSource(ctx context.Context, p *database.Project) (string, bool) {
 	versions, err := s.versions.ListByProject(ctx, p.ID)
 	if err != nil {
-		s.logger.Error("listing versions while reconciling",
+		s.logger.ErrorContext(ctx, "listing versions while reconciling",
 			"project", p.ID, "error", err)
 		return "", false
 	}
@@ -81,7 +81,7 @@ func (s *Service) divorcedSource(ctx context.Context, p *database.Project) (stri
 	if _, err := os.Stat(expected); err == nil {
 		return "", false // healthy
 	} else if !os.IsNotExist(err) {
-		s.logger.Error("checking project directory while reconciling",
+		s.logger.ErrorContext(ctx, "checking project directory while reconciling",
 			"project", p.ID, "path", expected, "error", err)
 		return "", false
 	}
@@ -97,8 +97,8 @@ func (s *Service) divorcedSource(ctx context.Context, p *database.Project) (stri
 		if source == "" {
 			source = dir
 		} else if dir != source {
-			s.logger.Warn("skipping reconcile: versions disagree on storage location",
-				"project", p.ID, "slug", p.Slug, "a", source, "b", dir)
+			s.logger.WarnContext(ctx, "skipping reconcile: versions disagree on storage location",
+				"project", p.ID, "project", p.Slug, "a", source, "b", dir)
 			return "", false
 		}
 	}

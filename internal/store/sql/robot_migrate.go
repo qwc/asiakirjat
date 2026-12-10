@@ -56,7 +56,7 @@ func MigrateRobotSubjects(ctx context.Context, db *sqlx.DB, logger *slog.Logger)
 		_ = tx.Rollback()
 		done, checkErr := metaFlag(ctx, db, robotSubjectsKey)
 		if checkErr == nil && done {
-			logger.Info("robot subjects already migrated by another instance")
+			logger.InfoContext(ctx, "robot subjects already migrated by another instance")
 			return nil
 		}
 		return fmt.Errorf("claiming robot migration: %w", err)
@@ -93,6 +93,6 @@ func MigrateRobotSubjects(ctx context.Context, db *sqlx.DB, logger *slog.Logger)
 		return fmt.Errorf("committing robot migration: %w", err)
 	}
 
-	logger.Info("robots converted to grant subjects", "robots", len(robotIDs), "grants", grants)
+	logger.InfoContext(ctx, "robots converted to grant subjects", "robots", len(robotIDs), "grants", grants)
 	return nil
 }
