@@ -352,8 +352,8 @@ func TestProtectedRouteRedirectsToLogin(t *testing.T) {
 	}
 
 	loc := resp.Header.Get("Location")
-	if loc != "/login" {
-		t.Errorf("expected redirect to /login, got %s", loc)
+	if loc != "/login?next=%2Fproject%2Ftest-proj%2Fupload" {
+		t.Errorf("expected redirect to /login naming the upload page, got %s", loc)
 	}
 }
 

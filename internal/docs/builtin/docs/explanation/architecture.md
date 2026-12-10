@@ -179,13 +179,18 @@ Full-text search uses Bleve, stored at `{base_path}/.search-index/`:
 ### Authentication Flow
 
 ```
-1. Request: POST /login (username, password)
+1. Request: POST /login (username, password, next)
 2. Try each authenticator in order
 3. First success creates session
 4. Session stored in database
 5. Cookie set with session ID
-6. Redirect to frontpage
+6. Redirect to next, or to the frontpage
 ```
+
+A page that needs a login sends the visitor to `/login?next=<the page>`, so
+following a link to private documentation lands on that page once logged in.
+`next` is honoured only for a path on this site, under the base path;
+anything else goes to the frontpage.
 
 ## Database Schema
 

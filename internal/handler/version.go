@@ -28,7 +28,7 @@ func (h *Handler) handleServeDoc(w http.ResponseWriter, r *http.Request) {
 	// Access check
 	if !h.canViewProject(ctx, user, project) {
 		if user == nil {
-			h.redirect(w, r, "/login", http.StatusSeeOther)
+			h.redirectToLogin(w, r)
 			return
 		}
 		http.Error(w, "Forbidden", http.StatusForbidden)
@@ -118,7 +118,7 @@ func (h *Handler) handleServeLatest(w http.ResponseWriter, r *http.Request) {
 	// versions on a project the user can't see.
 	if !h.canViewProject(ctx, user, project) {
 		if user == nil {
-			h.redirect(w, r, "/login", http.StatusSeeOther)
+			h.redirectToLogin(w, r)
 			return
 		}
 		http.Error(w, "Forbidden", http.StatusForbidden)

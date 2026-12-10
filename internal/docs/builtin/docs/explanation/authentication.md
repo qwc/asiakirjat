@@ -113,7 +113,13 @@ At login, LDAP group membership is also resolved against global access rules (th
               │
               ▼
     Create/update user, create session
+              │
+              ▼
+    Return to the page that asked for the login
 ```
+
+The page to return to is kept on the server with the login attempt's
+state, not sent through the provider.
 
 ### User Provisioning
 
