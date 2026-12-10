@@ -190,6 +190,19 @@ Log levels follow who has to act: `error` is a failure on the server side (a dat
 
 Lines about a project, version or user use the same keys throughout: `project` (the slug), `version` (the tag), `user` (the username), and `error` (the cause; `error.message` in the `ecs` format).
 
+Uploads log two lines of their own besides the request line:
+
+- `upload started` (`info`) when the request arrives, with `project` and `http.request.body.bytes`, the announced request size. An upload in progress shows this line and no request line yet.
+- `version deployed` (`info`) once the version is live, with `project`, `version`, `user`, `reupload`, `content_type`, `file.name`, `file.size` and `event.duration`: the time spent unpacking after the upload was received. The request line has the total.
+
+An upload that fails before it is received is logged at `warn` with one of these messages:
+
+- `Upload incomplete`: the connection ended before the whole file arrived, for example because a CI job was cancelled.
+- `File too large`: over the 100 MB limit.
+- `Malformed upload request`: not a valid multipart form.
+
+A damaged archive is reported after it was received, as `Failed to extract archive`.
+
 ## Database Settings
 
 ```yaml
