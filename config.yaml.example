@@ -139,3 +139,8 @@ projects:
   # When enabled, admins and editors can upload to non-existent project slugs,
   # and the project will be created automatically with private visibility.
   # auto_create: true
+
+  # immutable_pattern: versions matching this regex can be uploaded once and
+  # never overwritten; a re-upload is refused with 409. Projects can set their
+  # own on the edit page. Empty (default): every version can be re-uploaded.
+  # immutable_pattern: "^v?\d+\.\d+\.\d+$"

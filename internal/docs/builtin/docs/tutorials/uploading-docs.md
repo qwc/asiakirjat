@@ -92,6 +92,14 @@ Uploading the same version tag again replaces the version with the new archive:
 
 If the upload fails (a damaged or unsupported archive, a path outside the archive), the version is left exactly as it was and the upload reports the error.
 
+### Immutable Versions
+
+A project can name versions that may never be overwritten, typically releases: once `v1.2.0` is published, what readers see under `v1.2.0` should not change. Set **Immutable Versions (regex)** on the project's edit page, for example `^v\d+\.\d+\.\d+$`. Projects without their own pattern use the instance default, `projects.immutable_pattern` (empty unless configured: nothing is immutable).
+
+The first upload of a matching tag works as usual. Any later upload to it is refused with `409 Conflict` and the message *"Version v1.2.0 is immutable and already exists"*, and the published version stays as it is. Upload the fix as a new version instead.
+
+Immutability is about overwriting only: an editor can still delete the version, and [retention](../how-to/version-retention.md) still applies to it unless the keep pattern covers it. A pattern that does not compile refuses every re-upload rather than allowing them.
+
 ## Deleting Versions
 
 To delete a version you no longer need:
