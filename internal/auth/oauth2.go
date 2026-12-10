@@ -30,6 +30,7 @@ const oauth2StateTTL = 10 * time.Minute
 type stateEntry struct {
 	expiresAt    time.Time
 	codeVerifier string
+	returnTo     string
 }
 
 // OAuth2Authenticator handles OAuth2/OIDC authentication flows.
@@ -99,8 +100,10 @@ func (a *OAuth2Authenticator) Authenticate(ctx context.Context, username, passwo
 
 // GenerateAuthURL creates a new CSRF state token and PKCE verifier, stores
 // them with a TTL, and returns an OAuth2 authorization URL that carries the
-// state and an S256 code_challenge.
-func (a *OAuth2Authenticator) GenerateAuthURL() (string, error) {
+// state and an S256 code_challenge. returnTo is kept with the state, so the
+// callback can send the user back to the page that asked them to log in; the
+// caller validates it, here it is only carried.
+func (a *OAuth2Authenticator) GenerateAuthURL(returnTo string) (string, error) {
 	state, err := generateState()
 	if err != nil {
 		return "", err
@@ -113,6 +116,7 @@ func (a *OAuth2Authenticator) GenerateAuthURL() (string, error) {
 	a.states[state] = stateEntry{
 		expiresAt:    now.Add(oauth2StateTTL),
 		codeVerifier: verifier,
+		returnTo:     returnTo,
 	}
 	a.mu.Unlock()
 
@@ -120,21 +124,22 @@ func (a *OAuth2Authenticator) GenerateAuthURL() (string, error) {
 }
 
 // ConsumeState validates the state token, returns the PKCE verifier the
-// caller must pass to Exchange, and deletes the entry so it can't be
-// replayed. Returns ("", false) when the state is unknown or expired.
-func (a *OAuth2Authenticator) ConsumeState(state string) (string, bool) {
+// caller must pass to Exchange and the returnTo given to GenerateAuthURL, and
+// deletes the entry so it can't be replayed. Returns ok false when the state
+// is unknown or expired.
+func (a *OAuth2Authenticator) ConsumeState(state string) (verifier, returnTo string, ok bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	entry, ok := a.states[state]
-	if !ok {
-		return "", false
+	entry, found := a.states[state]
+	if !found {
+		return "", "", false
 	}
 	delete(a.states, state)
 	if time.Now().After(entry.expiresAt) {
-		return "", false
+		return "", "", false
 	}
-	return entry.codeVerifier, true
+	return entry.codeVerifier, entry.returnTo, true
 }
 
 // sweepExpiredLocked drops state entries past their TTL. Caller holds a.mu.

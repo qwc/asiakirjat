@@ -151,8 +151,8 @@ func TestLatestAnonymousOnPrivateRedirectsLogin(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("expected 303 redirect to login, got %d", resp.StatusCode)
 	}
-	if got := resp.Header.Get("Location"); got != "/login" {
-		t.Errorf("expected redirect to /login, got %q", got)
+	if got := resp.Header.Get("Location"); got != "/login?next=%2Fproject%2Fsecret%2Flatest%2F" {
+		t.Errorf("expected redirect to /login naming the latest link, got %q", got)
 	}
 }
 

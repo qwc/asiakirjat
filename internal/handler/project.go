@@ -61,7 +61,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 	// Access check
 	if !h.canViewProject(ctx, user, project) {
 		if user == nil {
-			h.redirect(w, r, "/login", http.StatusSeeOther)
+			h.redirectToLogin(w, r)
 			return
 		}
 		http.Error(w, "Forbidden", http.StatusForbidden)
@@ -243,7 +243,7 @@ func (h *Handler) handleDownloadVersion(w http.ResponseWriter, r *http.Request) 
 
 	if !h.canViewProject(ctx, user, project) {
 		if user == nil {
-			h.redirect(w, r, "/login", http.StatusSeeOther)
+			h.redirectToLogin(w, r)
 			return
 		}
 		http.Error(w, "Forbidden", http.StatusForbidden)
