@@ -3,9 +3,11 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"time"
 
 	"github.com/qwc/asiakirjat/internal/database"
@@ -30,6 +32,27 @@ type deployError struct {
 	err     error
 }
 
+var errImmutableVersion = errors.New("re-upload of an immutable version refused")
+
+// isImmutable reports whether a version tag may not be overwritten. The
+// project's own pattern wins over projects.immutable_pattern. A pattern that
+// does not compile is an error rather than "not immutable": the safe
+// direction for this rule is to refuse, not to overwrite.
+func (h *Handler) isImmutable(project *database.Project, tag string) (bool, error) {
+	pattern := h.config.Projects.ImmutablePattern
+	if project.VersionImmutablePattern != nil && *project.VersionImmutablePattern != "" {
+		pattern = *project.VersionImmutablePattern
+	}
+	if pattern == "" {
+		return false, nil
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return false, fmt.Errorf("immutable version pattern %q of project %s: %w", pattern, project.Slug, err)
+	}
+	return re.MatchString(tag), nil
+}
+
 func (e *deployError) Error() string { return e.message + ": " + e.err.Error() }
 
 // deployVersion stores an upload as a version and records it. The web form
@@ -48,6 +71,19 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 	// to it: both write to the project's directory. Keyed on the immutable ID.
 	unlock := h.projectLocks.Lock(project.ID)
 	defer unlock()
+
+	// An immutable version is uploaded once (#158). Checked under the lock and
+	// before staging, so a refused upload costs nothing and two first uploads
+	// cannot both get through.
+	if existing, _ := h.versions.GetByProjectAndTag(ctx, project.ID, tag); existing != nil {
+		if immutable, err := h.isImmutable(project, tag); err != nil {
+			return &deployError{http.StatusInternalServerError, "Internal Server Error", err}
+		} else if immutable {
+			return &deployError{http.StatusConflict,
+				"Version " + tag + " is immutable and already exists; upload it under a new version",
+				errImmutableVersion}
+		}
+	}
 
 	staged, err := h.storage.StageVersion(slug, tag)
 	if err != nil {

@@ -20,12 +20,13 @@ import (
 
 // Sentinel errors returned by Service.Create. Callers should use errors.Is.
 var (
-	ErrInvalidSlug         = errors.New("invalid slug")
-	ErrInvalidVisibility   = errors.New("invalid visibility")
-	ErrListRequired        = errors.New("list visibility requires an access list")
-	ErrInvalidKeepPattern  = errors.New("invalid version keep pattern")
-	ErrPublicRequiresAdmin = errors.New("only admins can create public projects")
-	ErrSlugConflict        = errors.New("project slug already exists")
+	ErrInvalidSlug             = errors.New("invalid slug")
+	ErrInvalidVisibility       = errors.New("invalid visibility")
+	ErrListRequired            = errors.New("list visibility requires an access list")
+	ErrInvalidKeepPattern      = errors.New("invalid version keep pattern")
+	ErrInvalidImmutablePattern = errors.New("invalid immutable version pattern")
+	ErrPublicRequiresAdmin     = errors.New("only admins can create public projects")
+	ErrSlugConflict            = errors.New("project slug already exists")
 
 	// ErrStorageMissing reports that a rename was refused because the
 	// project has deployed versions but no directory at its current storage
@@ -113,14 +114,24 @@ const maxKeepPatternLen = 200
 // semver tags". Kept here beside ValidateVisibility so the HTTP layer and the
 // service agree on what a project may be saved with.
 func ValidateVersionKeepPattern(pattern string) error {
+	return validateTagPattern(pattern, ErrInvalidKeepPattern)
+}
+
+// ValidateImmutablePattern checks an immutable-version pattern (issue #158),
+// per project or the instance default. Empty is valid: nothing is immutable.
+func ValidateImmutablePattern(pattern string) error {
+	return validateTagPattern(pattern, ErrInvalidImmutablePattern)
+}
+
+func validateTagPattern(pattern string, kind error) error {
 	if pattern == "" {
 		return nil
 	}
 	if len(pattern) > maxKeepPatternLen {
-		return fmt.Errorf("%w: longer than %d characters", ErrInvalidKeepPattern, maxKeepPatternLen)
+		return fmt.Errorf("%w: longer than %d characters", kind, maxKeepPatternLen)
 	}
 	if _, err := regexp.Compile(pattern); err != nil {
-		return fmt.Errorf("%w: %s", ErrInvalidKeepPattern, err)
+		return fmt.Errorf("%w: %s", kind, err)
 	}
 	return nil
 }

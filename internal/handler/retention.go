@@ -230,3 +230,11 @@ func keepPatternDisplay(project *database.Project) string {
 	}
 	return *project.VersionKeepPattern
 }
+
+// immutablePatternDisplay is keepPatternDisplay for the immutable pattern.
+func immutablePatternDisplay(project *database.Project) string {
+	if project.VersionImmutablePattern == nil {
+		return ""
+	}
+	return *project.VersionImmutablePattern
+}

@@ -23,6 +23,10 @@ type Config struct {
 
 type ProjectsConfig struct {
 	AutoCreate bool `yaml:"auto_create" env:"ASIAKIRJAT_PROJECTS_AUTO_CREATE"`
+	// ImmutablePattern is the default immutable-version pattern for projects
+	// that do not set their own (issue #158). Empty means every version may
+	// be re-uploaded.
+	ImmutablePattern string `yaml:"immutable_pattern" env:"ASIAKIRJAT_PROJECTS_IMMUTABLE_PATTERN"`
 }
 
 // DefaultVersionKeepPattern is the instance-wide rule for which versions

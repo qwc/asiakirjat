@@ -69,6 +69,10 @@ type Project struct {
 	// expire after RetentionDays. Nil falls back to "keep semver tags"
 	// (issue #127).
 	VersionKeepPattern *string `db:"version_keep_pattern"`
+	// VersionImmutablePattern is a regular expression naming the versions
+	// that may be uploaded once and never overwritten (issue #158). Nil falls
+	// back to projects.immutable_pattern in the config.
+	VersionImmutablePattern *string `db:"version_immutable_pattern"`
 	// AccessListID names the access list that governs this project, and is
 	// set only when Visibility is VisibilityList. The FK is ON DELETE
 	// RESTRICT: a list a project still points at cannot be deleted.

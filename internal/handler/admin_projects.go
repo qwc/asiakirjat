@@ -240,6 +240,8 @@ func (h *Handler) handleAdminEditProject(w http.ResponseWriter, r *http.Request)
 		"Users":                  users,
 		"RetentionDisplay":       retentionDisplay,
 		"VersionKeepPattern":     keepPatternDisplay(project),
+		"ImmutablePattern":       immutablePatternDisplay(project),
+		"GlobalImmutablePattern": h.config.Projects.ImmutablePattern,
 		"GlobalRetentionDefault": globalRetentionLabel,
 	})
 }
@@ -334,6 +336,18 @@ func (h *Handler) handleAdminUpdateProject(w http.ResponseWriter, r *http.Reques
 		project.VersionKeepPattern = nil
 	} else {
 		project.VersionKeepPattern = &keepPattern
+	}
+
+	// Likewise optional; empty falls back to projects.immutable_pattern.
+	immutablePattern := strings.TrimSpace(r.FormValue("version_immutable_pattern"))
+	if err := projects.ValidateImmutablePattern(immutablePattern); err != nil {
+		http.Error(w, "Invalid immutable version pattern: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if immutablePattern == "" {
+		project.VersionImmutablePattern = nil
+	} else {
+		project.VersionImmutablePattern = &immutablePattern
 	}
 
 	// Parse retention_days: empty = NULL (use global default), "0" = unlimited, positive = override
