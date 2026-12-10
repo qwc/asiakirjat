@@ -83,12 +83,14 @@ The **Compare** dropdown follows the same filter.
 
 ## Overwriting Versions
 
-Uploading the same version tag again will:
+Uploading the same version tag again replaces the version with the new archive:
 
-1. Delete the existing version content
-2. Remove it from the search index
-3. Extract the new archive
-4. Re-index for search
+1. The new archive is extracted next to the version, which keeps serving its current content meanwhile
+2. Once extraction succeeds, the new content takes the old content's place, and files the new archive does not contain are gone
+3. The version is re-indexed for search
+4. Its upload date becomes the time of the re-upload, so [retention](../how-to/version-retention.md) counts from there
+
+If the upload fails (a damaged or unsupported archive, a path outside the archive), the version is left exactly as it was and the upload reports the error.
 
 ## Deleting Versions
 

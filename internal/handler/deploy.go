@@ -1,0 +1,167 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/qwc/asiakirjat/internal/database"
+	"github.com/qwc/asiakirjat/internal/docs"
+)
+
+// deployRequest is one upload of a version, from the web form or the API.
+type deployRequest struct {
+	project    *database.Project
+	user       *database.User
+	versionTag string
+	filename   string
+	file       io.Reader
+	isPDF      bool
+}
+
+// deployError is a failed upload: the status and message for the uploader,
+// and the cause for the log.
+type deployError struct {
+	status  int
+	message string
+	err     error
+}
+
+func (e *deployError) Error() string { return e.message + ": " + e.err.Error() }
+
+// deployVersion stores an upload as a version and records it. The web form
+// and the API both call it; they used to carry a copy each, and the copies
+// had drifted (#176: only the form restarted the retention clock on a
+// re-upload).
+//
+// The upload is written to a staging directory and replaces the version's
+// content only once it is complete and its database row is written, so a
+// re-upload serves exactly the new archive (#172) and a failed one leaves the
+// version as it was (#173).
+func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployError {
+	project, slug, tag := req.project, req.project.Slug, req.versionTag
+
+	// Serialize against a concurrent rename of this project or another upload
+	// to it: both write to the project's directory. Keyed on the immutable ID.
+	unlock := h.projectLocks.Lock(project.ID)
+	defer unlock()
+
+	staged, err := h.storage.StageVersion(slug, tag)
+	if err != nil {
+		return &deployError{http.StatusInternalServerError, "Internal Server Error", err}
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			os.RemoveAll(staged)
+		}
+	}()
+
+	contentType := "archive"
+	if req.isPDF {
+		contentType = "pdf"
+		if err := storePDF(req.file, staged); err != nil {
+			return &deployError{http.StatusBadRequest, "Failed to store PDF", err}
+		}
+	} else if err := docs.ExtractArchive(req.file, req.filename, staged); err != nil {
+		return &deployError{http.StatusBadRequest,
+			"Failed to extract archive — check that it is a supported format, within the size limits, and contains no absolute or parent paths",
+			err}
+	}
+
+	destPath := h.storage.VersionPath(slug, tag)
+	uid := req.user.ID
+
+	version, _ := h.versions.GetByProjectAndTag(ctx, project.ID, tag)
+	isReupload := version != nil
+	var previous database.Version
+	if isReupload {
+		previous = *version
+		version.StoragePath = destPath
+		version.ContentType = contentType
+		version.UploadedBy = &uid
+		// Retention counts from CreatedAt: a re-upload is a fresh version.
+		version.CreatedAt = time.Now()
+		if err := h.versions.Update(ctx, version); err != nil {
+			return &deployError{http.StatusInternalServerError, "Failed to update version", err}
+		}
+	} else {
+		version = &database.Version{
+			ProjectID:   project.ID,
+			Tag:         tag,
+			StoragePath: destPath,
+			ContentType: contentType,
+			UploadedBy:  &uid,
+		}
+		if err := h.versions.Create(ctx, version); err != nil {
+			return &deployError{http.StatusConflict, "Failed to create version", err}
+		}
+	}
+
+	if err := h.storage.CommitVersion(slug, tag, staged); err != nil && !errors.Is(err, docs.ErrStaleVersionLeftover) {
+		// The files are as they were; put the row back to match them.
+		if isReupload {
+			if rerr := h.versions.Update(ctx, &previous); rerr != nil {
+				h.logger.Error("restoring version record", "error", rerr, "project", slug, "version", tag)
+			}
+		} else if derr := h.versions.Delete(ctx, version.ID); derr != nil {
+			h.logger.Error("removing version record", "error", derr, "project", slug, "version", tag)
+		}
+		return &deployError{http.StatusInternalServerError, "Failed to store version", err}
+	} else if err != nil {
+		h.logger.Warn("version replaced, but its previous content stays on disk", "error", err, "project", slug, "version", tag)
+	}
+	committed = true
+
+	if isReupload && h.searchIndex != nil {
+		if err := h.searchIndex.DeleteVersion(project.ID, version.ID); err != nil {
+			h.logger.Error("removing old search entries", "error", err, "project", slug, "version", tag)
+		}
+	}
+
+	if h.uploadLogs != nil {
+		if err := h.uploadLogs.Create(ctx, &database.UploadLog{
+			ProjectID:   project.ID,
+			VersionTag:  tag,
+			ContentType: contentType,
+			UploadedBy:  &uid,
+			IsReupload:  isReupload,
+			Filename:    req.filename,
+		}); err != nil {
+			h.logger.Error("creating upload log", "error", err)
+		}
+	}
+
+	// A new version ends a temporary pin.
+	if !isReupload && project.PinnedVersion != nil && !project.PinPermanent {
+		project.PinnedVersion = nil
+		if err := h.projects.Update(ctx, project); err != nil {
+			h.logger.Error("clearing temporary pin", "error", err)
+		}
+	}
+
+	h.invalidateLatestTagsCache()
+
+	// Async index for full-text search — tracked so shutdown can drain it.
+	if h.searchIndex != nil {
+		versionID := version.ID
+		h.runJob(func(ctx context.Context) {
+			if err := h.searchIndex.IndexVersion(project.ID, versionID, slug, project.Name, tag, destPath); err != nil {
+				h.logger.Error("indexing version", "error", err, "project", slug, "version", tag)
+			}
+		})
+	}
+
+	// Enforce retention after uploading a version the project does not keep
+	// indefinitely — also tracked.
+	if !isReupload && !h.versionKeeper(project)(tag) {
+		h.runJob(func(ctx context.Context) {
+			h.enforceRetentionPolicy(ctx, project)
+		})
+	}
+
+	return nil
+}
