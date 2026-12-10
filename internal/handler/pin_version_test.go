@@ -577,7 +577,7 @@ func TestProjectDetailShowsUploadLogsForEditors(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	bodyStr := string(body)
 
-	if !strings.Contains(bodyStr, "Upload Log") {
+	if !strings.Contains(bodyStr, "Version Log") {
 		t.Error("expected upload log section to be visible for admin")
 	}
 	if !strings.Contains(bodyStr, "docs.zip") {

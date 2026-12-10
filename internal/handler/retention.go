@@ -150,7 +150,7 @@ func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.
 
 	cutoff := time.Now().AddDate(0, 0, -days)
 
-	for _, v := range versions {
+	for i, v := range versions {
 		if keep(v.Tag) {
 			continue
 		}
@@ -180,6 +180,7 @@ func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.
 			}
 		}
 		h.invalidateLatestTagsCache()
+		h.logVersionRemoval(ctx, project.ID, &versions[i], database.UploadLogActionExpire, nil)
 	}
 }
 

@@ -47,13 +47,13 @@ When a version is pinned:
 - The **latest permalink** (`/project/{slug}/latest/`) serves the pinned version
 - **Retention** will not delete the pinned version while the pin is held
 
-## Upload Log
+## Version Log
 
-Every upload (including re-uploads) is recorded in the project's upload log. Editors and admins can view the upload log on the project detail page by expanding the **Upload Log** section. The log shows:
+Every upload (including re-uploads) and every removal of a version is recorded in the project's version log. Editors and admins can view it on the project detail page by expanding the **Version Log** section. The log shows the 50 most recent entries:
 
-- Upload date and time
+- Date and time
 - Version tag
 - Content type (archive or PDF)
-- Uploaded filename
-- Username of the uploader
-- Whether it was a new upload or a re-upload
+- Uploaded filename (uploads only)
+- Who did it: the uploader, the editor or admin who deleted the version, or **(retention)** when the retention policy removed it
+- The action: **New**, **Re-upload**, **Deleted** or **Expired**

@@ -17,9 +17,12 @@ func NewUploadLogStore(db *sqlx.DB) *UploadLogStore {
 }
 
 func (s *UploadLogStore) Create(ctx context.Context, log *database.UploadLog) error {
-	query := `INSERT INTO upload_logs (project_id, version_tag, content_type, uploaded_by, is_reupload, filename) VALUES (?, ?, ?, ?, ?, ?)`
+	if log.Action == "" {
+		log.Action = database.UploadLogActionUpload
+	}
+	query := `INSERT INTO upload_logs (project_id, version_tag, content_type, uploaded_by, is_reupload, filename, action) VALUES (?, ?, ?, ?, ?, ?, ?)`
 	result, err := s.db.ExecContext(ctx, s.db.Rebind(query),
-		log.ProjectID, log.VersionTag, log.ContentType, log.UploadedBy, log.IsReupload, log.Filename)
+		log.ProjectID, log.VersionTag, log.ContentType, log.UploadedBy, log.IsReupload, log.Filename, log.Action)
 	if err != nil {
 		return fmt.Errorf("creating upload log: %w", err)
 	}

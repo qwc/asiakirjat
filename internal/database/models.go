@@ -165,11 +165,21 @@ type UploadLog struct {
 	VersionTag  string `db:"version_tag"`
 	ContentType string `db:"content_type"`
 	// UploadedBy is nil when the uploading user has been deleted; see Version.UploadedBy.
-	UploadedBy *int64    `db:"uploaded_by"`
-	IsReupload bool      `db:"is_reupload"`
-	Filename   string    `db:"filename"`
-	CreatedAt  time.Time `db:"created_at"`
+	UploadedBy *int64 `db:"uploaded_by"`
+	IsReupload bool   `db:"is_reupload"`
+	Filename   string `db:"filename"`
+	// Action is one of the UploadLogAction* values. For an expiry UploadedBy
+	// is nil: nobody did it.
+	Action    string    `db:"action"`
+	CreatedAt time.Time `db:"created_at"`
 }
+
+// What an upload log entry records (issue #178).
+const (
+	UploadLogActionUpload = "upload" // upload or re-upload; see IsReupload
+	UploadLogActionDelete = "delete" // removed by an editor or admin
+	UploadLogActionExpire = "expire" // removed by retention
+)
 
 // AccessList is a named, reusable set of subjects that projects can point at
 // via Visibility = VisibilityList (issue #125). A list may hold a single LDAP

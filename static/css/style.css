@@ -693,6 +693,11 @@ body {
     color: #fff;
 }
 
+.version-badge-deleted {
+    background: var(--color-danger);
+    color: #fff;
+}
+
 .upload-log-section {
     margin-top: 1.5rem;
 }
