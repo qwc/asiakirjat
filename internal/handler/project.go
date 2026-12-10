@@ -150,6 +150,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 				ContentType string
 				Username    string
 				IsReupload  bool
+				Action      string
 				Filename    string
 				CreatedAt   interface{ Format(string) string }
 			}
@@ -157,7 +158,9 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 			var logViews []logView
 			for _, l := range logs {
 				username := "(deleted user)"
-				if l.UploadedBy != nil {
+				if l.Action == database.UploadLogActionExpire {
+					username = "(retention)"
+				} else if l.UploadedBy != nil {
 					if u, ok := users[*l.UploadedBy]; ok {
 						username = u.Username
 					}
@@ -167,6 +170,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 					ContentType: l.ContentType,
 					Username:    username,
 					IsReupload:  l.IsReupload,
+					Action:      l.Action,
 					Filename:    l.Filename,
 					CreatedAt:   l.CreatedAt,
 				})
@@ -225,8 +229,26 @@ func (h *Handler) handleDeleteVersion(w http.ResponseWriter, r *http.Request) {
 	// Invalidate latest tags cache
 	h.invalidateLatestTagsCache()
 
+	h.logVersionRemoval(ctx, project.ID, version, database.UploadLogActionDelete, &user.ID)
 	h.logger.Info("version deleted", "project", slug, "version", tag, "user", user.Username)
 	h.redirect(w, r, "/project/"+slug, http.StatusSeeOther)
+}
+
+// logVersionRemoval records a deleted or expired version in the project's
+// upload log (issue #178). by is nil for retention: nobody did it.
+func (h *Handler) logVersionRemoval(ctx context.Context, projectID int64, v *database.Version, action string, by *int64) {
+	if h.uploadLogs == nil {
+		return
+	}
+	if err := h.uploadLogs.Create(ctx, &database.UploadLog{
+		ProjectID:   projectID,
+		VersionTag:  v.Tag,
+		ContentType: v.ContentType,
+		UploadedBy:  by,
+		Action:      action,
+	}); err != nil {
+		h.logger.Error("recording version removal in upload log", "error", err, "version", v.Tag, "action", action)
+	}
 }
 
 func (h *Handler) handleDownloadVersion(w http.ResponseWriter, r *http.Request) {

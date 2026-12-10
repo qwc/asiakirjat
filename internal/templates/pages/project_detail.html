@@ -73,7 +73,7 @@
 
     {{if .UploadLogs}}
     <details class="upload-log-section">
-        <summary>Upload Log</summary>
+        <summary>Version Log</summary>
         <table class="upload-log-table">
             <thead>
                 <tr>
@@ -93,7 +93,7 @@
                     <td>{{.ContentType}}</td>
                     <td class="upload-log-filename">{{.Filename}}</td>
                     <td>{{.Username}}</td>
-                    <td>{{if .IsReupload}}<span class="version-badge version-badge-reupload">Re-upload</span>{{else}}<span class="version-badge version-badge-new">New</span>{{end}}</td>
+                    <td>{{if eq .Action "delete"}}<span class="version-badge version-badge-deleted">Deleted</span>{{else if eq .Action "expire"}}<span class="version-badge version-badge-deleted">Expired</span>{{else if .IsReupload}}<span class="version-badge version-badge-reupload">Re-upload</span>{{else}}<span class="version-badge version-badge-new">New</span>{{end}}</td>
                 </tr>
                 {{end}}
             </tbody>

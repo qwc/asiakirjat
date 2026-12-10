@@ -104,9 +104,9 @@ Deleting a version removes its files from storage and its entries from the searc
 
 You must have editor or admin access to the project to delete versions.
 
-## Upload Log
+## Version Log
 
-Every upload is recorded in the project's upload log. Editors and admins can view the log by expanding the **Upload Log** section on the project detail page. The log tracks who uploaded what, when, and whether it was a new upload or a re-upload.
+Every upload is recorded in the project's version log, and so is every version that is deleted by hand or expired by retention. Editors and admins can view the log by expanding the **Version Log** section on the project detail page. The log tracks who uploaded or deleted what, when, and whether an upload was new or a re-upload.
 
 ## What's Next?
 
