@@ -20,6 +20,7 @@ type deployRequest struct {
 	user       *database.User
 	versionTag string
 	filename   string
+	size       int64 // bytes of the uploaded file, for the log
 	file       io.Reader
 	isPDF      bool
 }
@@ -66,6 +67,7 @@ func (e *deployError) Error() string { return e.message + ": " + e.err.Error() }
 // version as it was (#173).
 func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployError {
 	project, slug, tag := req.project, req.project.Slug, req.versionTag
+	start := time.Now()
 
 	// Serialize against a concurrent rename of this project or another upload
 	// to it: both write to the project's directory. Keyed on the immutable ID.
@@ -180,6 +182,15 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 	}
 
 	h.invalidateLatestTagsCache()
+
+	// The upload's counterpart to "upload started": received, unpacked and
+	// live. event.duration is the processing after the body was received;
+	// the request log line has the total.
+	h.logger.InfoContext(ctx, "version deployed",
+		"project", slug, "version", tag, "user", req.user.Username,
+		"reupload", isReupload, "content_type", contentType,
+		"file.name", req.filename, "file.size", req.size,
+		"event.duration", time.Since(start).Nanoseconds())
 
 	// Async index for full-text search — tracked so shutdown can drain it.
 	if h.searchIndex != nil {
