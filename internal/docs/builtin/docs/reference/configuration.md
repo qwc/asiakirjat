@@ -166,6 +166,26 @@ server:
 | `log_format` | `text` | How log lines are written to stdout: `text` (key=value, for reading), `json` (one JSON object per line), or `ecs` (JSON with [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html) field names: `@timestamp`, `log.level`, `message`, `error.message`, `service.name`, `service.version`). Use `ecs` to ship logs to an ELK stack with Filebeat or Fluent Bit without a mapping step. An unknown value stops the server at startup. |
 | `trusted_proxies` | `""` | Comma-separated CIDR ranges or IPs whose `X-Forwarded-For` headers are honored when deriving the client IP for rate limiting. Empty (default) means the header is ignored and the connecting peer is always used. Set this when behind a reverse proxy so the login rate limiter protects against the real client, not the proxy. |
 
+### Request Log
+
+Every request is logged once it has been served, in the format `log_format` selects, with the message `http request` and these fields (Elastic Common Schema names in every format):
+
+| Field | Content |
+|-------|---------|
+| `http.request.id` | Request ID, also sent back in the `X-Request-ID` response header |
+| `http.request.method` | `GET`, `POST`, … |
+| `url.path` | The path; the query string is left out, it can carry search terms |
+| `http.response.status_code` | Response status |
+| `http.response.body.bytes` | Response size |
+| `event.duration` | Time to serve the request, in nanoseconds |
+| `client.ip` | Client address, taken from `X-Forwarded-For` only when the peer is in `trusted_proxies` |
+| `user.name` | The signed-in user or the API token's user, when there is one |
+| `user_agent.original` | The client's `User-Agent` |
+
+A request that arrives with a well-formed `X-Request-ID` (up to 64 letters, digits, `-`, `_` or `.`) keeps it, so a reverse proxy's ID can be followed into Asiakirjat. Anything else gets a fresh random ID. A panic while serving the request is logged with the same `http.request.id`.
+
+Requests for static files and `/healthz` are logged at `debug`, so they stay out of the log at the default `info` level. Responses with a 5xx status are logged at `warn`. The error that caused them is logged separately, at `error`.
+
 ## Database Settings
 
 ```yaml

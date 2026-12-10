@@ -1,12 +1,11 @@
 package handler
 
 import (
-	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/qwc/asiakirjat/internal/auth"
 	"github.com/qwc/asiakirjat/internal/database"
+	"github.com/qwc/asiakirjat/internal/logging"
 )
 
 type sessionContext struct {
@@ -25,6 +24,7 @@ func (h *Handler) withSession(next http.HandlerFunc) http.HandlerFunc {
 		user := h.sessionMgr.GetUserFromRequest(r)
 		if user != nil {
 			r = r.WithContext(auth.ContextWithUser(r.Context(), user))
+			logging.SetUser(r.Context(), user.Username)
 		}
 		next(w, r)
 	}
@@ -72,42 +72,4 @@ func (h *Handler) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
-}
-
-// LoggingMiddleware logs each HTTP request.
-func LoggingMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		sw := &statusWriter{ResponseWriter: w, status: 200}
-		next.ServeHTTP(sw, r)
-		logger.Info("http request",
-			"method", r.Method,
-			"path", r.URL.Path,
-			"status", sw.status,
-			"duration", time.Since(start),
-		)
-	})
-}
-
-// RecoveryMiddleware recovers from panics and returns 500.
-func RecoveryMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
-			if err := recover(); err != nil {
-				logger.Error("panic recovered", "error", err, "path", r.URL.Path)
-				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			}
-		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (w *statusWriter) WriteHeader(code int) {
-	w.status = code
-	w.ResponseWriter.WriteHeader(code)
 }

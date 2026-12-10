@@ -41,12 +41,12 @@ func New(w io.Writer, level slog.Level, format, version string) (*slog.Logger, e
 	opts := &slog.HandlerOptions{Level: level}
 	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "", FormatText:
-		return slog.New(slog.NewTextHandler(w, opts)), nil
+		return slog.New(contextHandler{slog.NewTextHandler(w, opts)}), nil
 	case FormatJSON:
-		return slog.New(slog.NewJSONHandler(w, opts)), nil
+		return slog.New(contextHandler{slog.NewJSONHandler(w, opts)}), nil
 	case FormatECS:
 		opts.ReplaceAttr = ecsAttr
-		return slog.New(slog.NewJSONHandler(w, opts)).With(
+		return slog.New(contextHandler{slog.NewJSONHandler(w, opts)}).With(
 			"ecs.version", ecsVersion,
 			"service.name", "asiakirjat",
 			"service.version", version,
