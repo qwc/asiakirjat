@@ -27,13 +27,14 @@ ASIAKIRJAT_STORAGE_PATH=/data        # correct
 ASIAKIRJAT_STORAGE_BASE_PATH=/data   # WRONG: ignored, no error
 ```
 
-Five names in particular do not follow their YAML path — see the table below:
+Six names in particular do not follow their YAML path — see the table below:
 
 | Config key | Variable |
 |------------|----------|
 | `database.driver` / `database.dsn` | `ASIAKIRJAT_DB_...`, not `..._DATABASE_...` |
 | `server.log_level` | `ASIAKIRJAT_LOG_LEVEL`, with no `SERVER_` |
 | `server.log_format` | `ASIAKIRJAT_LOG_FORMAT`, with no `SERVER_` |
+| `server.instance_name` | `ASIAKIRJAT_INSTANCE_NAME`, with no `SERVER_` |
 | `auth.initial_admin.*` | `ASIAKIRJAT_ADMIN_...`, with no `AUTH_INITIAL_` |
 | `storage.base_path` | `ASIAKIRJAT_STORAGE_PATH`, not `..._BASE_PATH` |
 
@@ -56,6 +57,7 @@ Five names in particular do not follow their YAML path — see the table below:
 | `server.proxy_strip_path` | `ASIAKIRJAT_SERVER_PROXY_STRIP_PATH` |
 | `server.log_level` | `ASIAKIRJAT_LOG_LEVEL` |
 | `server.log_format` | `ASIAKIRJAT_LOG_FORMAT` |
+| `server.instance_name` | `ASIAKIRJAT_INSTANCE_NAME` |
 | `server.trusted_proxies` | `ASIAKIRJAT_SERVER_TRUSTED_PROXIES` |
 | `database.driver` | `ASIAKIRJAT_DB_DRIVER` |
 | `database.dsn` | `ASIAKIRJAT_DB_DSN` |
@@ -153,6 +155,7 @@ server:
   proxy_strip_path: false   # Set true if reverse proxy strips base_path
   log_level: "info"         # Logging level
   log_format: "text"        # text, json, or ecs (for ELK)
+  instance_name: ""         # Names this instance in the logs
   trusted_proxies: ""       # Trusted proxy IPs/CIDRs for X-Forwarded-For
 ```
 
@@ -164,6 +167,7 @@ server:
 | `proxy_strip_path` | `false` | When true, routes are registered at root (for reverse proxies that strip the prefix) |
 | `log_level` | `info` | Logging level: `debug`, `info`, `warn`, `error` |
 | `log_format` | `text` | How log lines are written to stdout: `text` (key=value, for reading), `json` (one JSON object per line), or `ecs` (JSON with [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html) field names: `@timestamp`, `log.level`, `message`, `error.message`, `service.name`, `service.version`). Use `ecs` to ship logs to an ELK stack with Filebeat or Fluent Bit without a mapping step. An unknown value stops the server at startup. |
+| `instance_name` | `""` | Names this instance in its log lines, to tell several Asiakirjat instances apart in one log store, e.g. `team-docs` and `customer-docs`. In the `ecs` format it is `service.name` (otherwise `asiakirjat`), and `service.node.name` carries the hostname, which is the pod name on Kubernetes, to tell replicas apart. In `text` and `json` it is an `instance` field, left out when empty. |
 | `trusted_proxies` | `""` | Comma-separated CIDR ranges or IPs whose `X-Forwarded-For` headers are honored when deriving the client IP for rate limiting. Empty (default) means the header is ignored and the connecting peer is always used. Set this when behind a reverse proxy so the login rate limiter protects against the real client, not the proxy. |
 
 ### Request Log

@@ -5,6 +5,7 @@ server:
   # proxy_strip_path: false  # Set to true when reverse proxy strips base_path (e.g., nginx rewrite-target)
   # log_level: "info"   # Log level: debug, info, warn, error (default: info)
   # log_format: "text"  # text (default), json, or ecs (JSON with Elastic Common Schema names, for ELK)
+  # instance_name: ""   # Names this instance in the logs, to tell instances apart in one log store
   # trusted_proxies: Comma-separated CIDR ranges or IPs whose X-Forwarded-For
   # headers are honored when deriving the client IP for rate limiting.
   # Defaults to empty (= the connecting RemoteAddr is always used, X-Forwarded-For
