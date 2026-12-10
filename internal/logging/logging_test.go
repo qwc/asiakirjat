@@ -2,6 +2,7 @@ package logging
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -82,5 +83,31 @@ func TestParseLevel(t *testing.T) {
 	}
 	if _, err := ParseLevel("loud"); err == nil {
 		t.Error("unknown level accepted")
+	}
+}
+
+// Lines logged with a request's context carry its ID; others do not.
+func TestContextCarriesRequestID(t *testing.T) {
+	var buf bytes.Buffer
+	logger, _ := New(&buf, slog.LevelInfo, "json", "dev")
+	ctx := WithRequest(context.Background(), &Request{ID: "abc123"})
+	logger.With("project", "docs").InfoContext(ctx, "inside")
+	logger.Info("outside")
+
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if !strings.Contains(lines[0], `"http.request.id":"abc123"`) {
+		t.Errorf("request id missing: %s", lines[0])
+	}
+	if strings.Contains(lines[1], "http.request.id") {
+		t.Errorf("request id outside a request: %s", lines[1])
+	}
+}
+
+func TestSetUserOutsideRequestIsHarmless(t *testing.T) {
+	SetUser(context.Background(), "nobody")
+	req := &Request{}
+	SetUser(WithRequest(context.Background(), req), "alice")
+	if req.User != "alice" {
+		t.Errorf("user = %q", req.User)
 	}
 }
