@@ -27,12 +27,13 @@ ASIAKIRJAT_STORAGE_PATH=/data        # correct
 ASIAKIRJAT_STORAGE_BASE_PATH=/data   # WRONG: ignored, no error
 ```
 
-Four names in particular do not follow their YAML path — see the table below:
+Five names in particular do not follow their YAML path — see the table below:
 
 | Config key | Variable |
 |------------|----------|
 | `database.driver` / `database.dsn` | `ASIAKIRJAT_DB_...`, not `..._DATABASE_...` |
 | `server.log_level` | `ASIAKIRJAT_LOG_LEVEL`, with no `SERVER_` |
+| `server.log_format` | `ASIAKIRJAT_LOG_FORMAT`, with no `SERVER_` |
 | `auth.initial_admin.*` | `ASIAKIRJAT_ADMIN_...`, with no `AUTH_INITIAL_` |
 | `storage.base_path` | `ASIAKIRJAT_STORAGE_PATH`, not `..._BASE_PATH` |
 
@@ -54,6 +55,7 @@ Four names in particular do not follow their YAML path — see the table below:
 | `server.base_path` | `ASIAKIRJAT_SERVER_BASE_PATH` |
 | `server.proxy_strip_path` | `ASIAKIRJAT_SERVER_PROXY_STRIP_PATH` |
 | `server.log_level` | `ASIAKIRJAT_LOG_LEVEL` |
+| `server.log_format` | `ASIAKIRJAT_LOG_FORMAT` |
 | `server.trusted_proxies` | `ASIAKIRJAT_SERVER_TRUSTED_PROXIES` |
 | `database.driver` | `ASIAKIRJAT_DB_DRIVER` |
 | `database.dsn` | `ASIAKIRJAT_DB_DSN` |
@@ -149,6 +151,7 @@ server:
   base_path: ""             # URL prefix (e.g., "/docs")
   proxy_strip_path: false   # Set true if reverse proxy strips base_path
   log_level: "info"         # Logging level
+  log_format: "text"        # text, json, or ecs (for ELK)
   trusted_proxies: ""       # Trusted proxy IPs/CIDRs for X-Forwarded-For
 ```
 
@@ -159,6 +162,7 @@ server:
 | `base_path` | `""` | URL prefix for all routes |
 | `proxy_strip_path` | `false` | When true, routes are registered at root (for reverse proxies that strip the prefix) |
 | `log_level` | `info` | Logging level: `debug`, `info`, `warn`, `error` |
+| `log_format` | `text` | How log lines are written to stdout: `text` (key=value, for reading), `json` (one JSON object per line), or `ecs` (JSON with [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html) field names: `@timestamp`, `log.level`, `message`, `error.message`, `service.name`, `service.version`). Use `ecs` to ship logs to an ELK stack with Filebeat or Fluent Bit without a mapping step. An unknown value stops the server at startup. |
 | `trusted_proxies` | `""` | Comma-separated CIDR ranges or IPs whose `X-Forwarded-For` headers are honored when deriving the client IP for rate limiting. Empty (default) means the header is ignored and the connecting peer is always used. Set this when behind a reverse proxy so the login rate limiter protects against the real client, not the proxy. |
 
 ## Database Settings

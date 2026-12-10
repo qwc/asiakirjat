@@ -52,6 +52,9 @@ type ServerConfig struct {
 	BasePath       string `yaml:"base_path" env:"ASIAKIRJAT_SERVER_BASE_PATH"`
 	ProxyStripPath bool   `yaml:"proxy_strip_path" env:"ASIAKIRJAT_SERVER_PROXY_STRIP_PATH"`
 	LogLevel       string `yaml:"log_level" env:"ASIAKIRJAT_LOG_LEVEL"`
+	// LogFormat is text (default), json, or ecs: JSON with Elastic Common
+	// Schema field names, for shipping to an ELK stack.
+	LogFormat string `yaml:"log_format" env:"ASIAKIRJAT_LOG_FORMAT"`
 	// TrustedProxies is a comma-separated list of CIDR ranges or single IPs
 	// whose X-Forwarded-For headers are honored when deriving the client IP
 	// (used by rate limiters). Empty (default) means the header is ignored
