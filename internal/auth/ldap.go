@@ -256,14 +256,14 @@ func (a *LDAPAuthenticator) syncProjectAccess(ctx context.Context, user *databas
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
 	for _, g := range memberOf {
-		userGroups[strings.ToLower(g)] = true
+		userGroups[ldapDNKey(g)] = true
 	}
 
 	// Track which projects the user should have access to via LDAP
 	grantedProjects := make(map[int64]string) // project_id -> highest role
 
 	for _, mapping := range mappings {
-		matched := userGroups[strings.ToLower(mapping.GroupIdentifier)]
+		matched := userGroups[ldapDNKey(mapping.GroupIdentifier)]
 		a.logger.Debug("LDAP group mapping check", "username", user.Username, "group", mapping.GroupIdentifier, "project_id", mapping.ProjectID, "role", mapping.Role, "matched", matched)
 		if matched {
 			currentRole := grantedProjects[mapping.ProjectID]
@@ -327,7 +327,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 	// Build a set of user's groups for fast lookup (case-insensitive)
 	userGroups := make(map[string]bool)
 	for _, g := range memberOf {
-		userGroups[strings.ToLower(g)] = true
+		userGroups[ldapDNKey(g)] = true
 	}
 
 	// Find the highest role from matching LDAP group rules
@@ -336,7 +336,7 @@ func (a *LDAPAuthenticator) syncGlobalAccess(ctx context.Context, user *database
 		if rule.SubjectType != "ldap_group" {
 			continue
 		}
-		matched := userGroups[strings.ToLower(rule.SubjectIdentifier)]
+		matched := userGroups[ldapDNKey(rule.SubjectIdentifier)]
 		a.logger.Debug("global access rule check", "username", user.Username, "rule_subject", rule.SubjectIdentifier, "rule_role", rule.Role, "matched", matched)
 		if matched {
 			if roleHigher(rule.Role, bestRole) {
@@ -404,9 +404,9 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 	queue := make([]string, 0, len(directGroups))
 
 	for _, g := range directGroups {
-		lower := strings.ToLower(g)
-		if !visited[lower] {
-			visited[lower] = true
+		key := ldapDNKey(g)
+		if !visited[key] {
+			visited[key] = true
 			queue = append(queue, g)
 		}
 	}
@@ -451,9 +451,9 @@ func resolveTransitiveGroups(conn LDAPConn, directGroups []string, groupPrefix s
 		}
 
 		for _, parent := range result.Entries[0].GetAttributeValues("memberOf") {
-			lower := strings.ToLower(parent)
-			if !visited[lower] {
-				visited[lower] = true
+			key := ldapDNKey(parent)
+			if !visited[key] {
+				visited[key] = true
 				queue = append(queue, parent)
 			}
 		}
@@ -490,19 +490,19 @@ func RenderUserFilter(filterTemplate, username string) (string, error) {
 func MapGroupToRole(memberOf []string, adminGroup, editorGroup, viewerGroup string) (string, bool) {
 	// Check for admin group first (highest priority)
 	for _, group := range memberOf {
-		if adminGroup != "" && strings.EqualFold(group, adminGroup) {
+		if adminGroup != "" && ldapDNKey(group) == ldapDNKey(adminGroup) {
 			return "admin", true
 		}
 	}
 	// Check for editor group
 	for _, group := range memberOf {
-		if editorGroup != "" && strings.EqualFold(group, editorGroup) {
+		if editorGroup != "" && ldapDNKey(group) == ldapDNKey(editorGroup) {
 			return "editor", true
 		}
 	}
 	// Check for viewer group
 	for _, group := range memberOf {
-		if viewerGroup != "" && strings.EqualFold(group, viewerGroup) {
+		if viewerGroup != "" && ldapDNKey(group) == ldapDNKey(viewerGroup) {
 			return "viewer", true
 		}
 	}

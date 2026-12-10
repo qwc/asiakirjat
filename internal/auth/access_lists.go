@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/qwc/asiakirjat/internal/database"
 	"github.com/qwc/asiakirjat/internal/store"
@@ -34,17 +33,16 @@ func syncAccessListGrants(
 		return fmt.Errorf("listing access list members: %w", err)
 	}
 
-	// Group names are compared case-insensitively, as elsewhere in the
-	// authenticators.
+	// LDAP groups are compared as DNs, OAuth2 group names case-insensitively.
 	userGroups := make(map[string]bool, len(groups))
 	for _, g := range groups {
-		userGroups[strings.ToLower(g)] = true
+		userGroups[subjectKey(subjectType, g)] = true
 	}
 
 	// Strongest role wins when several of a list's groups match.
 	desired := make(map[int64]string)
 	for _, m := range members {
-		if !userGroups[strings.ToLower(m.SubjectIdentifier)] {
+		if !userGroups[subjectKey(subjectType, m.SubjectIdentifier)] {
 			continue
 		}
 		if roleHigher(m.Role, desired[m.ListID]) {
