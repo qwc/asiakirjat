@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 )
 
 // ErrNoSourceDir reports that MoveProject found nothing to move: the source
@@ -193,4 +195,54 @@ func (s *FilesystemStorage) MoveProject(oldSlug, newSlug string) error {
 		return fmt.Errorf("moving project directory: %w", err)
 	}
 	return nil
+}
+
+// CleanStaleStaging removes what interrupted uploads left behind: staging
+// directories (.upload-*) from an upload the process died during, and
+// previous content (.replaced-*) a re-upload could not remove. Neither is
+// served or referenced by anything.
+//
+// Only entries last modified more than olderThan ago are removed, so an
+// upload still in progress, say on another replica sharing the storage, is
+// never touched. It returns the paths it removed; an error removing one
+// does not stop the others.
+func (s *FilesystemStorage) CleanStaleStaging(olderThan time.Duration) ([]string, error) {
+	projects, err := os.ReadDir(s.basePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	cutoff := time.Now().Add(-olderThan)
+	var removed []string
+	var errs []error
+	for _, p := range projects {
+		if !p.IsDir() {
+			continue
+		}
+		dir := filepath.Join(s.basePath, p.Name())
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if !e.IsDir() || !(strings.HasPrefix(name, ".upload-") || strings.HasPrefix(name, ".replaced-")) {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil || info.ModTime().After(cutoff) {
+				continue
+			}
+			path := filepath.Join(dir, name)
+			if err := os.RemoveAll(path); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			removed = append(removed, path)
+		}
+	}
+	return removed, errors.Join(errs...)
 }

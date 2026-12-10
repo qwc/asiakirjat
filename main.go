@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/qwc/asiakirjat/internal/access"
 	"github.com/qwc/asiakirjat/internal/auth"
@@ -145,6 +146,15 @@ func main() {
 		logger.Error("reconciling project storage", "error", err)
 	} else if repaired > 0 {
 		logger.Info("repaired project storage directories", "count", repaired)
+	}
+
+	// Leftovers of uploads interrupted by a crash or restart (#162).
+	removed, err := storage.CleanStaleStaging(time.Hour)
+	for _, path := range removed {
+		logger.Info("removed leftover of an interrupted upload", "path", path)
+	}
+	if err != nil {
+		logger.Warn("cleaning up leftovers of interrupted uploads", "error", err)
 	}
 
 	// Initialize search index

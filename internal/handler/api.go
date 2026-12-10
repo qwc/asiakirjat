@@ -121,9 +121,9 @@ func (h *Handler) handleAPIUpload(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleAPIUploadGeneral(w http.ResponseWriter, r *http.Request) {
 	// Parse form first to get the project slug
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		h.jsonError(w, "File too large", http.StatusRequestEntityTooLarge)
+	// The project is in the form, so it is not known until the form is read.
+	if derr := h.parseUploadForm(w, r, ""); derr != nil {
+		h.jsonError(w, derr.message, derr.status)
 		return
 	}
 
@@ -198,9 +198,8 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 
 	// Parse form if not already parsed (for path-based endpoint)
 	if r.MultipartForm == nil {
-		r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-		if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-			h.jsonError(w, "File too large", http.StatusRequestEntityTooLarge)
+		if derr := h.parseUploadForm(w, r, slug); derr != nil {
+			h.jsonError(w, derr.message, derr.status)
 			return
 		}
 	}
@@ -229,6 +228,7 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 		user:       user,
 		versionTag: versionTag,
 		filename:   header.Filename,
+		size:       header.Size,
 		file:       file,
 		isPDF:      isPDF,
 	}); derr != nil {

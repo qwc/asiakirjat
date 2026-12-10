@@ -63,12 +63,11 @@ func (h *Handler) handleUploadSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
+	if derr := h.parseUploadForm(w, r, slug); derr != nil {
 		h.render(w, r, "upload", map[string]any{
 			"User":    user,
 			"Project": project,
-			"Error":   "File too large (max 100 MB)",
+			"Error":   derr.message,
 		})
 		return
 	}
@@ -117,6 +116,7 @@ func (h *Handler) handleUploadSubmit(w http.ResponseWriter, r *http.Request) {
 		user:       user,
 		versionTag: versionTag,
 		filename:   header.Filename,
+		size:       header.Size,
 		file:       file,
 		isPDF:      isPDF,
 	}); derr != nil {

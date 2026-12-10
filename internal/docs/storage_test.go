@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"time"
 	"testing"
 )
 
@@ -199,5 +200,53 @@ func TestDeleteProjectRefusesToEscapeStorage(t *testing.T) {
 				t.Errorf("storage base path was destroyed by slug %q: %v", slug, err)
 			}
 		})
+	}
+}
+
+// Leftovers of interrupted uploads are removed once stale; fresh ones (an
+// upload in progress) and real versions stay (#162).
+func TestCleanStaleStaging(t *testing.T) {
+	base := t.TempDir()
+	s := NewFilesystemStorage(base)
+	old := time.Now().Add(-2 * time.Hour)
+	mk := func(rel string, stale bool) string {
+		p := filepath.Join(base, rel)
+		if err := os.MkdirAll(p, 0755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(p, "index.html"), []byte("x"), 0644)
+		if stale {
+			os.Chtimes(p, old, old)
+		}
+		return p
+	}
+	staleUpload := mk("proj/.upload-v1-123", true)
+	staleReplaced := mk("proj/.replaced-v1-456", true)
+	freshUpload := mk("proj/.upload-v2-789", false)
+	version := mk("proj/v1", true)
+
+	removed, err := s.CleanStaleStaging(time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 2 {
+		t.Errorf("removed %v, want the two stale leftovers", removed)
+	}
+	for _, p := range []string{staleUpload, staleReplaced} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s still there", p)
+		}
+	}
+	for _, p := range []string{freshUpload, version} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s removed: %v", p, err)
+		}
+	}
+}
+
+func TestCleanStaleStagingWithoutStorage(t *testing.T) {
+	s := NewFilesystemStorage(filepath.Join(t.TempDir(), "missing"))
+	if removed, err := s.CleanStaleStaging(time.Hour); err != nil || len(removed) != 0 {
+		t.Errorf("got %v, %v", removed, err)
 	}
 }

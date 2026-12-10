@@ -90,7 +90,7 @@ Uploading the same version tag again replaces the version with the new archive:
 3. The version is re-indexed for search
 4. Its upload date becomes the time of the re-upload, so [retention](../how-to/version-retention.md) counts from there
 
-If the upload fails (a damaged or unsupported archive, a path outside the archive), the version is left exactly as it was and the upload reports the error.
+If the upload fails (a damaged or unsupported archive, a path outside the archive), the version is left exactly as it was and the upload reports the error. If the server stops in the middle of an upload, the half-unpacked copy (a hidden `.upload-*` directory next to the versions) is removed at the next start, once it is more than an hour old.
 
 ### Immutable Versions
 
