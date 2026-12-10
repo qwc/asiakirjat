@@ -17,7 +17,7 @@ import (
 func requestLogLines(t *testing.T, app *testApp, next http.Handler, req *http.Request) (*httptest.ResponseRecorder, []map[string]any) {
 	t.Helper()
 	var buf bytes.Buffer
-	logger, err := logging.New(&buf, slog.LevelDebug, "json", "dev")
+	logger, err := logging.New(&buf, slog.LevelDebug, "json", logging.Service{Version: "dev"})
 	if err != nil {
 		t.Fatal(err)
 	}

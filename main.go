@@ -50,7 +50,12 @@ func main() {
 	}
 
 	logLevel, levelErr := logging.ParseLevel(cfg.Server.LogLevel)
-	logger, err := logging.New(os.Stdout, logLevel, cfg.Server.LogFormat, version)
+	hostname, _ := os.Hostname()
+	logger, err := logging.New(os.Stdout, logLevel, cfg.Server.LogFormat, logging.Service{
+		Version:  version,
+		Instance: cfg.Server.InstanceName,
+		Node:     hostname,
+	})
 	if err != nil {
 		slog.Error("invalid server.log_format", "error", err)
 		os.Exit(1)

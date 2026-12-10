@@ -59,6 +59,9 @@ type ServerConfig struct {
 	// LogFormat is text (default), json, or ecs: JSON with Elastic Common
 	// Schema field names, for shipping to an ELK stack.
 	LogFormat string `yaml:"log_format" env:"ASIAKIRJAT_LOG_FORMAT"`
+	// InstanceName tells this instance's log lines apart from those of other
+	// Asiakirjat instances shipped to the same log store.
+	InstanceName string `yaml:"instance_name" env:"ASIAKIRJAT_INSTANCE_NAME"`
 	// TrustedProxies is a comma-separated list of CIDR ranges or single IPs
 	// whose X-Forwarded-For headers are honored when deriving the client IP
 	// (used by rate limiters). Empty (default) means the header is ignored
