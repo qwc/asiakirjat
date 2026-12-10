@@ -174,7 +174,7 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 			}
 			project, err = h.autoCreateProject(ctx, slug, user, orgID)
 			if err != nil {
-				h.logger.Error("auto-creating project", "error", err)
+				h.logger.ErrorContext(ctx, "auto-creating project", "error", err)
 				h.jsonError(w, "Failed to create project", http.StatusInternalServerError)
 				return
 			}
@@ -232,7 +232,7 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 		file:       file,
 		isPDF:      isPDF,
 	}); derr != nil {
-		h.jsonUserError(w, derr.status, derr.message, derr.err, "project", slug, "version", versionTag)
+		h.jsonUserError(w, r, derr.status, derr.message, derr.err, "project", slug, "version", versionTag)
 		return
 	}
 
@@ -305,7 +305,7 @@ func (h *Handler) handleAPICreateProject(w http.ResponseWriter, r *http.Request)
 		h.jsonError(w, "Project with this slug already exists", http.StatusConflict)
 		return
 	case err != nil:
-		h.logger.Error("creating project via API", "error", err)
+		h.logger.ErrorContext(ctx, "creating project via API", "error", err)
 		h.jsonError(w, "Failed to create project", http.StatusInternalServerError)
 		return
 	}

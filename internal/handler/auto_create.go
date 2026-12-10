@@ -73,6 +73,6 @@ func (h *Handler) autoCreateProject(ctx context.Context, slug string, creator *d
 	if err != nil {
 		return nil, err
 	}
-	h.logger.Info("auto-created project", "slug", slug, "creator", creator.Username)
+	h.logger.InfoContext(ctx, "auto-created project", "project", slug, "creator", creator.Username)
 	return project, nil
 }

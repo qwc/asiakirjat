@@ -77,7 +77,7 @@ func (h *Handler) serveVersionDoc(w http.ResponseWriter, r *http.Request, slug, 
 			Version:     ver.Tag,
 		})
 		if err != nil {
-			h.logger.Error("rendering overlay", "error", err)
+			h.logger.ErrorContext(r.Context(), "rendering overlay", "error", err)
 			docs.ServeDoc(w, r, storagePath, filePath)
 			return
 		}
@@ -127,7 +127,7 @@ func (h *Handler) handleServeLatest(w http.ResponseWriter, r *http.Request) {
 
 	versions, err := h.versions.ListByProject(ctx, project.ID)
 	if err != nil {
-		h.logger.Error("listing versions", "error", err)
+		h.logger.ErrorContext(ctx, "listing versions", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -167,7 +167,7 @@ func (h *Handler) servePDFViewer(w http.ResponseWriter, r *http.Request, slug, p
 		Version:     version,
 	})
 	if err != nil {
-		h.logger.Error("rendering overlay for PDF viewer", "error", err)
+		h.logger.ErrorContext(r.Context(), "rendering overlay for PDF viewer", "error", err)
 		// Fall back to serving the raw PDF
 		http.ServeFile(w, r, filepath.Join(storagePath, "document.pdf"))
 		return
@@ -179,6 +179,6 @@ func (h *Handler) servePDFViewer(w http.ResponseWriter, r *http.Request, slug, p
 		Version:     version,
 		OverlayHTML: template.HTML(overlayHTML),
 	}); err != nil {
-		h.logger.Error("rendering PDF viewer", "error", err)
+		h.logger.ErrorContext(r.Context(), "rendering PDF viewer", "error", err)
 	}
 }

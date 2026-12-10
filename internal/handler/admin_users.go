@@ -16,7 +16,7 @@ func (h *Handler) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 
 	users, err := h.users.List(ctx)
 	if err != nil {
-		h.logger.Error("listing users", "error", err)
+		h.logger.ErrorContext(ctx, "listing users", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -46,7 +46,7 @@ func (h *Handler) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) 
 
 	hash, err := auth.HashPassword(password)
 	if err != nil {
-		h.logger.Error("hashing password", "error", err)
+		h.logger.ErrorContext(ctx, "hashing password", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -60,7 +60,7 @@ func (h *Handler) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := h.users.Create(ctx, user); err != nil {
-		h.userError(w, http.StatusBadRequest,
+		h.userError(w, r, http.StatusBadRequest,
 			"Failed to create user — the username or email may already be taken",
 			err, "username", username)
 		return
@@ -79,7 +79,7 @@ func (h *Handler) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := h.users.Delete(ctx, id); err != nil {
-		h.logger.Error("deleting user", "error", err)
+		h.logger.ErrorContext(ctx, "deleting user", "error", err)
 		http.Error(w, "Failed to delete user", http.StatusInternalServerError)
 		return
 	}
@@ -111,7 +111,7 @@ func (h *Handler) handleAdminUpdateUserRole(w http.ResponseWriter, r *http.Reque
 	previousRole := user.Role
 	user.Role = role
 	if err := h.users.Update(ctx, user); err != nil {
-		h.logger.Error("updating user role", "error", err)
+		h.logger.ErrorContext(ctx, "updating user role", "error", err)
 		http.Error(w, "Failed to update role", http.StatusInternalServerError)
 		return
 	}
@@ -122,15 +122,15 @@ func (h *Handler) handleAdminUpdateUserRole(w http.ResponseWriter, r *http.Reque
 	// delete any API tokens they own.
 	if role == "viewer" && previousRole != "viewer" {
 		if err := h.access.RevokeManualEditorByUser(ctx, user.ID); err != nil {
-			h.logger.Error("revoking manual editor grants on demotion", "user_id", user.ID, "error", err)
+			h.logger.ErrorContext(ctx, "revoking manual editor grants on demotion", "user_id", user.ID, "error", err)
 		}
 		tokens, err := h.tokens.ListByUser(ctx, user.ID)
 		if err != nil {
-			h.logger.Error("listing user tokens on demotion", "user_id", user.ID, "error", err)
+			h.logger.ErrorContext(ctx, "listing user tokens on demotion", "user_id", user.ID, "error", err)
 		} else {
 			for _, t := range tokens {
 				if err := h.tokens.Delete(ctx, t.ID); err != nil {
-					h.logger.Error("revoking token on demotion", "token_id", t.ID, "user_id", user.ID, "error", err)
+					h.logger.ErrorContext(ctx, "revoking token on demotion", "token_id", t.ID, "user_id", user.ID, "error", err)
 				}
 			}
 		}

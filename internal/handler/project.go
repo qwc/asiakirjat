@@ -70,7 +70,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 
 	versions, err := h.versions.ListByProject(ctx, project.ID)
 	if err != nil {
-		h.logger.Error("listing versions", "error", err)
+		h.logger.ErrorContext(ctx, "listing versions", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -140,7 +140,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 	if canUpload && h.uploadLogs != nil {
 		logs, err := h.uploadLogs.ListByProject(ctx, project.ID)
 		if err != nil {
-			h.logger.Error("listing upload logs", "error", err)
+			h.logger.ErrorContext(ctx, "listing upload logs", "error", err)
 		} else {
 			// Build user lookup
 			users := h.usersByID(ctx)
@@ -207,21 +207,21 @@ func (h *Handler) handleDeleteVersion(w http.ResponseWriter, r *http.Request) {
 
 	// Delete from database
 	if err := h.versions.Delete(ctx, version.ID); err != nil {
-		h.logger.Error("deleting version from database", "error", err)
+		h.logger.ErrorContext(ctx, "deleting version from database", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	// Delete from filesystem
 	if err := h.storage.DeleteVersion(slug, tag); err != nil {
-		h.logger.Error("deleting version from filesystem", "error", err)
+		h.logger.ErrorContext(ctx, "deleting version from filesystem", "error", err)
 		// Continue - database record is already deleted
 	}
 
 	// Delete from search index
 	if h.searchIndex != nil {
 		if err := h.searchIndex.DeleteVersion(project.ID, version.ID); err != nil {
-			h.logger.Error("deleting version from search index", "error", err)
+			h.logger.ErrorContext(ctx, "deleting version from search index", "error", err)
 			// Continue - not critical
 		}
 	}
@@ -230,7 +230,7 @@ func (h *Handler) handleDeleteVersion(w http.ResponseWriter, r *http.Request) {
 	h.invalidateLatestTagsCache()
 
 	h.logVersionRemoval(ctx, project.ID, version, database.UploadLogActionDelete, &user.ID)
-	h.logger.Info("version deleted", "project", slug, "version", tag, "user", user.Username)
+	h.logger.InfoContext(ctx, "version deleted", "project", slug, "version", tag, "user", user.Username)
 	h.redirect(w, r, "/project/"+slug, http.StatusSeeOther)
 }
 
@@ -247,7 +247,7 @@ func (h *Handler) logVersionRemoval(ctx context.Context, projectID int64, v *dat
 		UploadedBy:  by,
 		Action:      action,
 	}); err != nil {
-		h.logger.Error("recording version removal in upload log", "error", err, "version", v.Tag, "action", action)
+		h.logger.ErrorContext(ctx, "recording version removal in upload log", "error", err, "version", v.Tag, "action", action)
 	}
 }
 
@@ -295,7 +295,7 @@ func (h *Handler) handleDownloadVersion(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Disposition", attachmentDisposition(slug, tag, "zip"))
 
 	if err := docs.WriteZipFromDir(w, versionPath); err != nil {
-		h.logger.Error("streaming version zip", "project", slug, "version", tag, "error", err)
+		h.logger.ErrorContext(ctx, "streaming version zip", "project", slug, "version", tag, "error", err)
 	}
 }
 
@@ -314,7 +314,7 @@ func (h *Handler) renderProjectTokens(w http.ResponseWriter, r *http.Request, pr
 
 	tokens, err := h.tokens.ListByProject(ctx, project.ID)
 	if err != nil {
-		h.logger.Error("listing project tokens", "error", err)
+		h.logger.ErrorContext(ctx, "listing project tokens", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -417,7 +417,7 @@ func (h *Handler) handleProjectCreateToken(w http.ResponseWriter, r *http.Reques
 
 	rawToken, err := auth.GenerateToken(32)
 	if err != nil {
-		h.logger.Error("generating token", "error", err)
+		h.logger.ErrorContext(ctx, "generating token", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -432,7 +432,7 @@ func (h *Handler) handleProjectCreateToken(w http.ResponseWriter, r *http.Reques
 		ExpiresAt: expiresAt,
 	}
 	if err := h.tokens.Create(ctx, token); err != nil {
-		h.logger.Error("creating token", "error", err)
+		h.logger.ErrorContext(ctx, "creating token", "error", err)
 		http.Error(w, "Failed to create token", http.StatusInternalServerError)
 		return
 	}
@@ -461,7 +461,7 @@ func (h *Handler) robotForProject(ctx context.Context, name string, project *dat
 			Username: name, AuthSource: "robot", Role: "viewer", IsRobot: true,
 		}
 		if err := h.users.Create(ctx, robot); err != nil {
-			h.logger.Error("creating robot for project token", "username", name, "error", err)
+			h.logger.ErrorContext(ctx, "creating robot for project token", "user", name, "error", err)
 			return nil, "Could not create the robot " + name + "."
 		}
 	}
@@ -471,7 +471,7 @@ func (h *Handler) robotForProject(ctx context.Context, name string, project *dat
 	if err := h.accessGrants.Grant(ctx, &database.AccessGrant{
 		UserID: &robot.ID, ProjectID: &project.ID, Role: database.GrantRoleEditor,
 	}); err != nil {
-		h.logger.Error("granting robot access to project", "username", name, "error", err)
+		h.logger.ErrorContext(ctx, "granting robot access to project", "user", name, "error", err)
 		return nil, "Could not give " + name + " access to this project."
 	}
 	return robot, ""
@@ -513,7 +513,7 @@ func (h *Handler) handleProjectRevokeToken(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := h.tokens.Delete(ctx, tokenID); err != nil {
-		h.logger.Error("revoking token", "error", err)
+		h.logger.ErrorContext(ctx, "revoking token", "error", err)
 		http.Error(w, "Failed to revoke token", http.StatusInternalServerError)
 		return
 	}
@@ -550,13 +550,13 @@ func (h *Handler) handlePinVersion(w http.ResponseWriter, r *http.Request) {
 	project.PinPermanent = permanent
 
 	if err := h.projects.Update(ctx, project); err != nil {
-		h.logger.Error("pinning version", "error", err)
+		h.logger.ErrorContext(ctx, "pinning version", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	h.invalidateLatestTagsCache()
-	h.logger.Info("version pinned", "project", slug, "version", tag, "permanent", permanent, "user", user.Username)
+	h.logger.InfoContext(ctx, "version pinned", "project", slug, "version", tag, "permanent", permanent, "user", user.Username)
 	h.redirect(w, r, "/project/"+slug, http.StatusSeeOther)
 }
 
@@ -581,12 +581,12 @@ func (h *Handler) handleUnpinVersion(w http.ResponseWriter, r *http.Request) {
 	project.PinPermanent = false
 
 	if err := h.projects.Update(ctx, project); err != nil {
-		h.logger.Error("unpinning version", "error", err)
+		h.logger.ErrorContext(ctx, "unpinning version", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	h.invalidateLatestTagsCache()
-	h.logger.Info("version unpinned", "project", slug, "user", user.Username)
+	h.logger.InfoContext(ctx, "version unpinned", "project", slug, "user", user.Username)
 	h.redirect(w, r, "/project/"+slug, http.StatusSeeOther)
 }

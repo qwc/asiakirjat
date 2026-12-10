@@ -73,7 +73,7 @@ func (h *Handler) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		user, err := a.Authenticate(r.Context(), username, password)
 		if err == nil && user != nil {
 			if err := h.sessionMgr.CreateSession(r.Context(), w, user.ID); err != nil {
-				h.logger.Error("creating session", "error", err)
+				h.logger.ErrorContext(r.Context(), "creating session", "error", err)
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 				return
 			}
@@ -97,7 +97,7 @@ func (h *Handler) handleOAuth2Login(w http.ResponseWriter, r *http.Request) {
 
 	authURL, err := h.oauth2Auth.GenerateAuthURL(h.returnPath(r.URL.Query().Get("next")))
 	if err != nil {
-		h.logger.Error("generating OAuth2 auth URL", "error", err)
+		h.logger.ErrorContext(r.Context(), "generating OAuth2 auth URL", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -139,7 +139,7 @@ func (h *Handler) handleOAuth2Callback(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.oauth2Auth.HandleCallback(r.Context(), code, codeVerifier)
 	if err != nil {
-		h.logger.Error("OAuth2 callback failed", "error", err)
+		h.logger.ErrorContext(r.Context(), "OAuth2 callback failed", "error", err)
 		h.render(w, r, "login", map[string]any{
 			"Error":         "OAuth2 authentication failed",
 			"OAuth2Enabled": true,
@@ -148,7 +148,7 @@ func (h *Handler) handleOAuth2Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.sessionMgr.CreateSession(r.Context(), w, user.ID); err != nil {
-		h.logger.Error("creating session after OAuth2", "error", err)
+		h.logger.ErrorContext(r.Context(), "creating session after OAuth2", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

@@ -16,11 +16,11 @@ func (h *Handler) usersByID(ctx context.Context) map[int64]database.User {
 	byID := make(map[int64]database.User)
 	people, err := h.users.List(ctx)
 	if err != nil {
-		h.logger.Error("listing users", "error", err)
+		h.logger.ErrorContext(ctx, "listing users", "error", err)
 	}
 	robots, err := h.users.ListRobots(ctx)
 	if err != nil {
-		h.logger.Error("listing robots", "error", err)
+		h.logger.ErrorContext(ctx, "listing robots", "error", err)
 	}
 	for _, u := range append(people, robots...) {
 		byID[u.ID] = u
