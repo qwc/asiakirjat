@@ -147,7 +147,7 @@ func (a *LDAPAuthenticator) Authenticate(ctx context.Context, username, password
 	// Extract group membership while still bound as service account
 	memberOf := entry.GetAttributeValues("memberOf")
 	if a.config.RecursiveGroups {
-		memberOf = resolveTransitiveGroups(conn, memberOf, a.config.GroupPrefix, a.logger)
+		memberOf = a.resolveNestedGroups(conn, userDN, memberOf)
 	}
 	a.logger.Debug("LDAP user groups", "username", username, "memberOf", memberOf)
 
@@ -529,6 +529,12 @@ func ValidateLDAPConfig(cfg config.LDAPConfig) error {
 	}
 	if cfg.UserFilter == "" {
 		return fmt.Errorf("LDAP user filter is required")
+	}
+	switch cfg.RecursiveGroupsMode {
+	case "", RecursiveGroupsWalk, RecursiveGroupsAD:
+	default:
+		return fmt.Errorf("LDAP recursive_groups_mode must be %q or %q, not %q",
+			RecursiveGroupsWalk, RecursiveGroupsAD, cfg.RecursiveGroupsMode)
 	}
 	return nil
 }
