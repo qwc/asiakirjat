@@ -4,11 +4,23 @@ REST API endpoints for programmatic access to Asiakirjat.
 
 ## Authentication
 
-API requests require a Bearer token in the `Authorization` header:
+Send a token as a Bearer credential in the `Authorization` header:
 
 ```
 Authorization: Bearer YOUR_API_TOKEN
 ```
+
+What a token may do is set by its **scopes**:
+
+| Scope | Allows |
+|---|---|
+| `read` | `GET /api/projects`, `GET /api/project/{slug}/versions`, `GET /api/search` |
+| `upload` | uploading versions |
+| `create` | creating projects (global tokens only) |
+
+A token limited to one project reads, searches and uploads within that project only, whatever else its robot is granted.
+
+The read endpoints also work without a token. They then answer with what a signed-in browser session, or a signed-out visitor, may see. A token that is sent but does not authenticate is refused with `401`, rather than treated as signed-out.
 
 See [API Tokens](../how-to/api-tokens.md) for token creation.
 
@@ -16,7 +28,7 @@ See [API Tokens](../how-to/api-tokens.md) for token creation.
 
 ### List Projects
 
-List all projects accessible to the authenticated user.
+List the projects the caller may view. Optional `?q=` filters by name.
 
 ```
 GET /api/projects
@@ -27,21 +39,21 @@ GET /api/projects
 ```json
 [
   {
-    "id": 1,
     "slug": "my-project",
     "name": "My Project",
     "description": "Project description",
-    "visibility": "custom",
-    "created_at": "2024-01-15T10:30:00Z"
+    "exposure": "granted",
+    "visibility": "custom"
   }
 ]
 ```
 
-The `visibility` field is one of: `public`, `private`, or `custom`.
+`exposure` is one of `public`, `authenticated` or `granted`. `visibility` is the older field, kept for callers that read it.
 
 **Status Codes:**
 - `200 OK` - Success
-- `401 Unauthorized` - Invalid or missing token
+- `401 Unauthorized` - The token does not authenticate
+- `403 Forbidden` - The token lacks the `read` scope
 
 ### Create Project
 
@@ -124,9 +136,9 @@ Versions are sorted by semantic version (newest first).
 
 **Status Codes:**
 - `200 OK` - Success
-- `401 Unauthorized` - Invalid or missing token
-- `403 Forbidden` - No access to project
-- `404 Not Found` - Project not found
+- `401 Unauthorized` - The token does not authenticate
+- `403 Forbidden` - The token lacks the `read` scope
+- `404 Not Found` - Project not found, not visible to the caller, or outside the token's project
 
 ### Upload Documentation
 
@@ -244,9 +256,12 @@ curl "https://docs.example.com/api/search?q=authentication&project=api-docs"
 }
 ```
 
+Results are limited to projects the caller may view. With a project-scoped token they come from that project only.
+
 **Status Codes:**
-- `200 OK` - Success
-- `400 Bad Request` - Missing query parameter
+- `200 OK` - Success (an empty `q` returns no results)
+- `401 Unauthorized` - The token does not authenticate
+- `403 Forbidden` - The token lacks the `read` scope
 
 ## Error Responses
 

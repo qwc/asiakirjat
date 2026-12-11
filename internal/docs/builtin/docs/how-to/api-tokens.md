@@ -4,7 +4,7 @@ This guide explains how to create and use API tokens for programmatic access.
 
 ## Overview
 
-API tokens let automated systems — CI/CD pipelines, scripts — upload documentation without an interactive login.
+API tokens let automated systems — CI/CD pipelines, scripts, dashboards — upload and read documentation without an interactive login.
 
 A token is a **credential**, not an identity. Nothing but the token is sent: no username, no password. What the token does is name a **robot user**, and that robot is the identity everything else is decided from:
 
@@ -31,6 +31,12 @@ A robot holds the **viewer** role and reaches what it has been granted, exactly 
 
 When generating a token you can:
 
+- **Choose its scopes**:
+  - **Read** lists projects and versions and searches.
+  - **Upload** pushes versions.
+  - **Create projects** is described below.
+
+  A dashboard needs only Read. A pipeline that checks whether a version already exists needs Read and Upload.
 - **Limit it to one project** — it then reaches only that project, whatever else the robot may be granted
 - **Set an expiry** in days — leave it blank and the token never expires
 - **Allow it to create projects** — needed only if `projects.auto_create` is on and this pipeline pushes to slugs that do not exist yet
@@ -42,9 +48,12 @@ Anyone who may upload to a project can issue a token for it:
 1. Navigate to the project page (`/project/{slug}`)
 2. Click **Manage Tokens** (or go to `/project/{slug}/tokens`)
 3. Name the token, and name the robot it speaks for — the suggestion is `{slug}-bot`, and typing an existing robot's name gives that robot another credential
-4. Copy the token immediately (it is shown only once)
+4. Tick what it may do: **Read** (list versions, search this project), **Upload**, or both
+5. Copy the token immediately (it is shown only once)
 
-The robot is created if it does not exist and granted **editor on that project alone**. The token is limited to the same project, so it can upload there and nowhere else, and it cannot create projects.
+The robot is created if it does not exist and granted **editor on that project alone**. The token is limited to the same project, so it can read and upload there and nowhere else, and it cannot create projects.
+
+Tokens issued before the Read scope existed cannot read. Issue a new one for that.
 
 Tokens issued before this worked differently: they belonged to the person who pressed the button, carried that person's access, and would have died with their account. They still work and still show which account they speak for; reissue them against a robot when convenient.
 
@@ -87,7 +96,7 @@ Response:
 GET /api/projects
 ```
 
-Returns projects accessible to the token's user.
+Returns the projects the token's robot may view; for a project-scoped token, that one project. Needs the `read` scope.
 
 ### List Versions
 
@@ -95,7 +104,12 @@ Returns projects accessible to the token's user.
 GET /api/project/{slug}/versions
 ```
 
-Returns versions for a specific project.
+Returns versions for a specific project. Needs the `read` scope.
+
+```bash
+curl -H "Authorization: Bearer $DOCS_TOKEN" \
+  https://docs.example.com/api/project/my-project/versions
+```
 
 ## Token Security
 
@@ -172,6 +186,7 @@ withCredentials([string(credentialsId: 'asiakirjat-token', variable: 'TOKEN')]) 
 - Ensure `Authorization: Bearer` prefix is present
 
 **403 Forbidden**
+- The token lacks the scope the request needs: `read` for listing and search, `upload` for uploads
 - The robot has no grant on that project, or only a viewer one
 - A project-scoped token was used for a different project
 - The token was not issued with permission to create projects, and the slug does not exist yet
