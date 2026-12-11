@@ -1,6 +1,6 @@
 # Management API
 
-The management API administers an instance as code: tools such as Terraform create and change organizations through it instead of through the web UI. Everything lives under `/api/manage/`.
+The management API administers an instance as code: tools such as Terraform create and change organizations and projects through it instead of through the web UI. Everything lives under `/api/manage/`.
 
 Uploads, versions and pins are not part of it. They change at runtime, through CI, and do not belong in a tool's state.
 
@@ -78,4 +78,55 @@ Creating a slug that already exists is a `409`: import the existing organization
 curl -X POST https://docs.example.com/api/manage/orgs \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"name": "Platform Team", "slug": "platform", "retention_days": 30, "managed_by": "terraform"}'
+```
+
+## Projects
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/manage/projects` | List all; `?slug=` finds one |
+| `POST` | `/api/manage/projects` | Create |
+| `GET` | `/api/manage/projects/{id}` | Read |
+| `PUT` | `/api/manage/projects/{id}` | Replace; a changed slug renames |
+| `DELETE` | `/api/manage/projects/{id}` | Delete; `?force=true` if it holds versions |
+| `DELETE` | `/api/manage/projects/{id}/managed` | Hand back to the web UI |
+
+A project:
+
+```json
+{
+  "id": 12,
+  "slug": "handbook",
+  "name": "Handbook",
+  "description": "",
+  "org_id": 4,
+  "exposure": "authenticated",
+  "retention_days": null,
+  "version_keep_pattern": null,
+  "version_immutable_pattern": "^v\\d+\\.\\d+\\.\\d+$",
+  "managed_by": "terraform",
+  "version_count": 7
+}
+```
+
+| Field | |
+|---|---|
+| `slug` | Required. Changing it renames the project: its documentation moves, and old links stop working, as with a rename in the web UI. |
+| `name` | Defaults to the slug. |
+| `org_id` | The organization it belongs to; `null` puts it in the default organization. |
+| `exposure` | `public`, `authenticated` or `granted` (the default). Who else may see it is decided by [grants](../how-to/manage-access.md). |
+| `retention_days`, `version_keep_pattern` | `null` inherits from the organization, then the instance. See [Version Retention](../how-to/version-retention.md). |
+| `version_immutable_pattern` | Versions matching it cannot be overwritten; `null` inherits the instance setting. |
+| `version_count` | Read-only. |
+
+Versions, uploads and pinned versions are not part of a project here: they change through CI and the web UI.
+
+A project created through this API gets no implicit grant for the robot that created it. Declare its access with grants.
+
+**Deleting** a project that still holds versions is refused with `409` unless the request adds `?force=true`; it then removes the project's documentation as well. This keeps a change to a configuration, such as a renamed resource, from deleting documentation by accident.
+
+```bash
+curl -X POST https://docs.example.com/api/manage/projects \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"slug": "handbook", "name": "Handbook", "org_id": 4, "exposure": "authenticated", "managed_by": "terraform"}'
 ```
