@@ -42,6 +42,14 @@ To hand an object back to the web UI without changing anything else, send `DELET
 
 Grants and group members have no `managed_by`. They already record who owns them in `source`: `manual` for the web UI, `config` for `config.yaml`, and `api` for this API.
 
+In the web UI, managed objects are read-only:
+
+- Organizations, projects and access groups show a **managed by** badge. Their settings cannot be saved, and they cannot be deleted. The page says to contact the administrator.
+- Grants and members this API owns are marked **managed** and cannot be revoked or removed. A grant made in the UI cannot replace one of them either.
+- Everything else stays editable alongside: a grant added in the UI on a managed project, a member added to a managed group, a project's versions and its CI tokens.
+
+To change a managed object from the web UI again, hand it back first.
+
 ## Organizations
 
 | Method | Path | |
