@@ -31,6 +31,7 @@ Technical reference documentation:
 
 - [Configuration Reference](reference/configuration.md) - All configuration options
 - [API Reference](reference/api.md) - REST API endpoints
+- [Management API](reference/management-api.md) - Administer organizations and access as code, e.g. with Terraform
 - [Roles and Permissions](reference/roles-permissions.md) - User roles explained
 - [Archive Formats](reference/archive-formats.md) - Supported archive types
 
