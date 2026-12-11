@@ -18,7 +18,10 @@ The token must:
 - carry the **manage** scope
 - not be limited to one project
 
-To issue one, go to **Admin > Robot Users**, create a robot with **Instance administrator** ticked, open its card and generate a token with **Manage** ticked. See [API Tokens](../how-to/api-tokens.md).
+There are two ways to get one:
+
+- **From the environment.** Set `ASIAKIRJAT_MANAGEMENT_TOKEN` to a generated value of at least 32 characters, e.g. from `openssl rand -hex 32`. On startup it becomes a manage token of a robot called `management-api`. Changing the variable rotates the token, and unsetting it revokes it. This needs nobody to sign in, so a new instance can be set up entirely as code. See [Configuration](configuration.md#management-token).
+- **In the web UI.** Go to **Admin > Robot Users**, create a robot with **Instance administrator** ticked, open its card and generate a token with **Manage** ticked. See [API Tokens](../how-to/api-tokens.md).
 
 | Response | Meaning |
 |---|---|

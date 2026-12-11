@@ -27,6 +27,10 @@ auth:
     # the value out of the YAML file.
     username: "admin"
     password: "REPLACE_ME_with_a_strong_password"
+  # management_token: A token for the management API (e.g. for Terraform),
+  # made valid on every startup; unset it to revoke it. At least 32
+  # characters. Set ASIAKIRJAT_MANAGEMENT_TOKEN instead of putting it here.
+  # management_token: ""
   session:
     cookie_name: "asiakirjat_session"
     max_age: 86400       # seconds (24h)

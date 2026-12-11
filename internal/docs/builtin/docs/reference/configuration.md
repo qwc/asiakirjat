@@ -63,6 +63,7 @@ Six names in particular do not follow their YAML path — see the table below:
 | `database.dsn` | `ASIAKIRJAT_DB_DSN` |
 | `auth.initial_admin.username` | `ASIAKIRJAT_ADMIN_USERNAME` |
 | `auth.initial_admin.password` | `ASIAKIRJAT_ADMIN_PASSWORD` |
+| `auth.management_token` | `ASIAKIRJAT_MANAGEMENT_TOKEN` |
 | `auth.session.cookie_name` | `ASIAKIRJAT_SESSION_COOKIE_NAME` |
 | `auth.session.max_age` | `ASIAKIRJAT_SESSION_MAX_AGE` |
 | `auth.session.secure` | `ASIAKIRJAT_SESSION_SECURE` |
@@ -124,7 +125,7 @@ To keep a secret out of the file, leave the key out of the YAML entirely and
 set its environment variable instead. Environment variables are applied after
 the file is read, so an absent key is simply filled in. This works for
 `ASIAKIRJAT_LDAP_BIND_PASSWORD`, `ASIAKIRJAT_OAUTH2_CLIENT_SECRET`,
-`ASIAKIRJAT_ADMIN_PASSWORD` and `ASIAKIRJAT_DB_DSN`.
+`ASIAKIRJAT_ADMIN_PASSWORD`, `ASIAKIRJAT_MANAGEMENT_TOKEN` and `ASIAKIRJAT_DB_DSN`.
 
 In Kubernetes, put the config file in a ConfigMap and the secrets in a Secret:
 
@@ -328,6 +329,26 @@ auth:
 ```
 
 Created on first startup if no users exist.
+
+### Management Token
+
+```yaml
+auth:
+  management_token: ""   # use ASIAKIRJAT_MANAGEMENT_TOKEN instead
+```
+
+A token for the [Management API](management-api.md), so a tool such as Terraform can administer an instance nobody has signed in to. Set it through `ASIAKIRJAT_MANAGEMENT_TOKEN`, from a Secret, rather than in the file. It must be at least 32 characters; generate one, e.g. with `openssl rand -hex 32`.
+
+On every startup, a robot called `management-api` is created if needed and made an instance administrator. The token becomes its global token with only the manage scope. The variable decides:
+
+| On startup | Effect |
+|---|---|
+| Set for the first time | The token is created |
+| Same value | Nothing changes |
+| Changed value | The old token stops working; the new one replaces it |
+| Unset | The token is revoked |
+
+Tokens an admin gives the `management-api` robot in the web UI are not affected. If a user who is not a robot is already called `management-api`, the server refuses to start rather than give that person the token.
 
 ### Built-in Authentication
 
