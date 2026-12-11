@@ -3,7 +3,9 @@ package database
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -87,19 +89,19 @@ func TestSQLiteDSN(t *testing.T) {
 		want string
 	}{
 		{
-			name: "bare path gets both pragmas",
+			name: "bare path gets every pragma",
 			dsn:  "data/asiakirjat.db",
-			want: "data/asiakirjat.db?_pragma=foreign_keys%281%29&_pragma=journal_mode%28WAL%29",
+			want: "data/asiakirjat.db?_pragma=foreign_keys%281%29&_pragma=journal_mode%28WAL%29&_pragma=busy_timeout%285000%29",
 		},
 		{
 			name: "existing query is preserved",
 			dsn:  "file:data/asiakirjat.db?_txlock=immediate",
-			want: "file:data/asiakirjat.db?_pragma=foreign_keys%281%29&_pragma=journal_mode%28WAL%29&_txlock=immediate",
+			want: "file:data/asiakirjat.db?_pragma=foreign_keys%281%29&_pragma=journal_mode%28WAL%29&_pragma=busy_timeout%285000%29&_txlock=immediate",
 		},
 		{
 			name: "operator's own journal_mode is left alone",
 			dsn:  "data/asiakirjat.db?_pragma=journal_mode(DELETE)",
-			want: "data/asiakirjat.db?_pragma=journal_mode%28DELETE%29&_pragma=foreign_keys%281%29",
+			want: "data/asiakirjat.db?_pragma=journal_mode%28DELETE%29&_pragma=foreign_keys%281%29&_pragma=busy_timeout%285000%29",
 		},
 		{
 			name: "unparseable query is handed to the driver untouched",
@@ -178,5 +180,42 @@ func TestSQLiteCascadesOnEveryConnection(t *testing.T) {
 		if orphans != 0 {
 			t.Errorf("connection %d: cascade did not fire, %d orphaned child rows left behind", i, orphans)
 		}
+	}
+}
+
+// TestSQLiteConcurrentWritesWait is the regression test for writes failing
+// with "database is locked (SQLITE_BUSY)" as soon as two arrived together:
+// without a busy timeout, SQLite does not wait for the write lock, it gives
+// up. Terraform applies up to ten changes in parallel, and the management
+// API answered most of them with a 500.
+func TestSQLiteConcurrentWritesWait(t *testing.T) {
+	db, _, err := Open("sqlite", filepath.Join(t.TempDir(), "busy.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+
+	const writers = 16
+	errs := make(chan error, writers)
+	var wg sync.WaitGroup
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				if _, err := db.Exec(`INSERT INTO t (v) VALUES (?)`, fmt.Sprintf("%d-%d", i, j)); err != nil {
+					errs <- err
+					return
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent write failed: %v", err)
 	}
 }

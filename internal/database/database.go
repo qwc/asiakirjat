@@ -87,7 +87,12 @@ func Open(driver, dsn string) (*sqlx.DB, Dialect, error) {
 //
 // journal_mode is a property of the database file rather than the connection,
 // so repeating it per connection is a no-op after the first. It travels here
-// anyway to keep both settings in one place.
+// anyway to keep the settings in one place.
+//
+// busy_timeout makes a write wait up to five seconds for another
+// connection's write lock instead of failing at once with SQLITE_BUSY.
+// Without it two writes arriving together, such as parallel requests from
+// Terraform or two uploads, had one of them answered with a 500.
 func sqliteDSN(dsn string) string {
 	base, query, _ := strings.Cut(dsn, "?")
 
@@ -98,7 +103,7 @@ func sqliteDSN(dsn string) string {
 		return dsn
 	}
 
-	for _, pragma := range []string{"foreign_keys(1)", "journal_mode(WAL)"} {
+	for _, pragma := range []string{"foreign_keys(1)", "journal_mode(WAL)", "busy_timeout(5000)"} {
 		name, _, _ := strings.Cut(pragma, "(")
 		if hasPragma(values["_pragma"], name) {
 			continue

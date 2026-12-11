@@ -227,12 +227,14 @@ database:
 dsn: "data/asiakirjat.db"
 ```
 
-Asiakirjat appends `_pragma=foreign_keys(1)` and `_pragma=journal_mode(WAL)` to
-a SQLite DSN so both apply to every pooled connection. Foreign keys must stay
-enabled: without them a deleted project leaves its versions, upload logs,
-access rows and API tokens behind, and the orphans break later schema
-migrations. If you set either pragma yourself your value is kept, and startup
-fails with a clear error if foreign keys end up disabled.
+Asiakirjat appends `_pragma=foreign_keys(1)`, `_pragma=journal_mode(WAL)` and
+`_pragma=busy_timeout(5000)` to a SQLite DSN so they apply to every pooled
+connection. Foreign keys must stay enabled: without them a deleted project
+leaves its versions, upload logs, access rows and API tokens behind, and the
+orphans break later schema migrations. The busy timeout lets a write wait up to
+five seconds for another one to finish, instead of failing at once with
+"database is locked". If you set any of these pragmas yourself your value is
+kept, and startup fails with a clear error if foreign keys end up disabled.
 
 **PostgreSQL:**
 ```yaml
