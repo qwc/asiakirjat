@@ -70,11 +70,24 @@ jobs:
           done
           echo "Binaries uploaded to release ${TAG}"
 
+  # One image per arch, each built natively on its own runner (no QEMU for
+  # the runtime stage's apk add), pushed as :<tag>-<arch>. The manifest job
+  # then joins them into the multi-arch :<tag> and :latest.
   docker:
-    runs-on: docker
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: docker
+          - arch: arm64
+            runner: homelab
+    runs-on: ${{ matrix.runner }}
     container:
       image: gcr.io/kaniko-project/executor:debug
     needs: test
+    # The homelab runner must only ever see tag pushes from this repo, never
+    # a mirror's or a fork's workflow run.
+    if: github.repository == 'qwc-open/asiakirjat'
     steps:
       - name: Configure registry and build image
         run: |
@@ -84,15 +97,42 @@ jobs:
           /kaniko/executor \
             --context git://git.mmo.to/qwc-open/asiakirjat.git#${GITHUB_REF} \
             --dockerfile Dockerfile \
+            --custom-platform linux/${{ matrix.arch }} \
             --build-arg VERSION=${TAG} \
-            --destination git.mmo.to/qwc-open/asiakirjat:${TAG} \
-            --destination git.mmo.to/qwc-open/asiakirjat:latest
+            --destination git.mmo.to/qwc-open/asiakirjat:${TAG}-${{ matrix.arch }}
+
+  manifest:
+    runs-on: docker
+    container:
+      image: alpine:3.21
+    needs: docker
+    steps:
+      - name: Combine arch images into a multi-arch index
+        run: |
+          set -eu
+          apk add --no-cache crane
+          TAG="${GITHUB_REF#refs/tags/}"
+          IMAGE=git.mmo.to/qwc-open/asiakirjat
+          echo -n "${{ secrets.REGISTRY_TOKEN }}" | \
+            crane auth login git.mmo.to -u "${{ secrets.REGISTRY_USER }}" --password-stdin
+          crane index append \
+            --manifest ${IMAGE}:${TAG}-amd64 \
+            --manifest ${IMAGE}:${TAG}-arm64 \
+            --tag ${IMAGE}:${TAG}
+          crane tag ${IMAGE}:${TAG} latest
+          # Fail the release if the index is not what we meant to publish.
+          PLATFORMS=$(crane manifest ${IMAGE}:${TAG} | grep -o '"architecture":"[a-z0-9]*"' | sort | tr '\n' ' ')
+          echo "Published ${IMAGE}:${TAG} for: ${PLATFORMS}"
+          case "${PLATFORMS}" in
+            *amd64*arm64*) ;;
+            *) echo "ERROR: index lacks amd64 or arm64"; exit 1 ;;
+          esac
 
   notify:
     runs-on: docker
     container:
       image: alpine:3.21
-    needs: docker
+    needs: manifest
     steps:
       - name: Notify deploy repo
         run: |
