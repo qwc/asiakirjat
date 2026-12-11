@@ -330,7 +330,7 @@ func TestTokenExpiryIsOfferedAndHonoured(t *testing.T) {
 	}
 
 	resp2 := adminPost(t, app, cookies, fmt.Sprintf("/admin/robots/%d/tokens", robot.ID),
-		url.Values{"name": {"expiring"}, "expires_in_days": {"30"}})
+		url.Values{"name": {"expiring"}, "expires_in_days": {"30"}, "scope_upload": {"1"}})
 	defer resp2.Body.Close()
 
 	tokens, err := app.handler.tokens.ListByUser(ctx, robot.ID)

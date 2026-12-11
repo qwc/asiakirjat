@@ -25,7 +25,7 @@ type robotGrantView struct {
 type robotTokenView struct {
 	database.APIToken
 	ProjectName string
-	MayCreate   bool
+	Scopes      []string
 }
 
 type robotView struct {
@@ -76,7 +76,7 @@ func (h *Handler) renderRobots(w http.ResponseWriter, r *http.Request, newToken 
 		tokens, _ := h.tokens.ListByUser(ctx, robot.ID)
 		tokenViews := make([]robotTokenView, 0, len(tokens))
 		for _, t := range tokens {
-			tv := robotTokenView{APIToken: t, MayCreate: tokenAllows(&t, scopeCreate)}
+			tv := robotTokenView{APIToken: t, Scopes: tokenScopeList(&t)}
 			if t.ProjectID != nil {
 				tv.ProjectName = projectNames[*t.ProjectID]
 			}
@@ -305,6 +305,14 @@ func (h *Handler) handleAdminGenerateToken(w http.ResponseWriter, r *http.Reques
 		h.robotError(w, r, problem)
 		return
 	}
+	// A project-scoped token cannot create projects whatever the form says,
+	// so its row does not claim it.
+	scopes, problem := scopesFromForm(r.FormValue("scope_read"), r.FormValue("scope_upload"),
+		r.FormValue("may_create"), projectID == nil)
+	if problem != "" {
+		h.robotError(w, r, problem)
+		return
+	}
 
 	// Generate raw token
 	rawToken, err := auth.GenerateToken(32)
@@ -314,18 +322,12 @@ func (h *Handler) handleAdminGenerateToken(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if projectID != nil {
-		r.Form.Set("may_create", "")
-	}
-
 	token := &database.APIToken{
 		UserID:    robotID,
 		ProjectID: projectID,
 		TokenHash: auth.HashToken(rawToken),
 		Name:      name,
-		// A project-scoped token cannot create projects whatever the form
-		// says, so the row states that rather than implying otherwise.
-		Scopes:    scopesFromForm(r.FormValue("may_create")),
+		Scopes:    scopes,
 		ExpiresAt: expiresAt,
 	}
 

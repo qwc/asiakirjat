@@ -96,7 +96,7 @@ func TestProjectTokenBelongsToARobot(t *testing.T) {
 	cookies := loginUser(t, app, "admin", "admin123")
 	project := seedProject(t, app, "docs", "Docs", false)
 
-	form := url.Values{"name": {"ci"}, "csrf_token": {csrfTokenFor(t, app, cookies)}}
+	form := url.Values{"name": {"ci"}, "scope_upload": {"1"}, "csrf_token": {csrfTokenFor(t, app, cookies)}}
 	req, _ := http.NewRequest("POST", app.server.URL+"/project/docs/tokens", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	for _, c := range cookies {
@@ -177,9 +177,10 @@ func TestProjectTokenRefusesAPersonsAccount(t *testing.T) {
 	project := seedProject(t, app, "docs", "Docs", false)
 
 	form := url.Values{
-		"name":       {"ci"},
-		"robot":      {"admin"},
-		"csrf_token": {csrfTokenFor(t, app, cookies)},
+		"name":         {"ci"},
+		"robot":        {"admin"},
+		"scope_upload": {"1"},
+		"csrf_token":   {csrfTokenFor(t, app, cookies)},
 	}
 	req, _ := http.NewRequest("POST", app.server.URL+"/project/docs/tokens", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

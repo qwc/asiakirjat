@@ -306,6 +306,7 @@ type projectTokenView struct {
 	database.APIToken
 	Username string
 	IsRobot  bool
+	Scopes   []string
 }
 
 // renderProjectTokens draws the page for every handler that changes it.
@@ -333,6 +334,7 @@ func (h *Handler) renderProjectTokens(w http.ResponseWriter, r *http.Request, pr
 		owner := byID[t.UserID]
 		views = append(views, projectTokenView{
 			APIToken: t, Username: owner.Username, IsRobot: owner.IsRobot,
+			Scopes: tokenScopeList(&t),
 		})
 	}
 
@@ -408,6 +410,11 @@ func (h *Handler) handleProjectCreateToken(w http.ResponseWriter, r *http.Reques
 		h.renderProjectTokens(w, r, project, "", &Flash{Type: "error", Message: problem})
 		return
 	}
+	scopes, problem := scopesFromForm(r.FormValue("scope_read"), r.FormValue("scope_upload"), "", false)
+	if problem != "" {
+		h.renderProjectTokens(w, r, project, "", &Flash{Type: "error", Message: problem})
+		return
+	}
 
 	robot, problem := h.robotForProject(ctx, robotName, project)
 	if problem != "" {
@@ -428,7 +435,7 @@ func (h *Handler) handleProjectCreateToken(w http.ResponseWriter, r *http.Reques
 		ProjectID: &projectID,
 		TokenHash: auth.HashToken(rawToken),
 		Name:      name,
-		Scopes:    scopeUpload,
+		Scopes:    scopes,
 		ExpiresAt: expiresAt,
 	}
 	if err := h.tokens.Create(ctx, token); err != nil {

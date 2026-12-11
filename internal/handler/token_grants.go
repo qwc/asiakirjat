@@ -9,20 +9,49 @@ import (
 )
 
 // A token's scopes say what it may do, as opposed to where: the project_id
-// says where. Only two things are worth separating, because only two things
-// exist — pushing documentation, and bringing new projects into existence.
+// says where. Three things are worth separating: reading what is there
+// (#156), pushing documentation, and bringing new projects into existence.
 const (
+	scopeRead   = "read"
 	scopeUpload = "upload"
 	scopeCreate = "create"
 )
 
-// scopesFromForm reads the "may create projects" checkbox. Upload is not
-// optional: a token that may do nothing is a token nobody would issue.
-func scopesFromForm(mayCreate string) string {
-	if mayCreate == "" || mayCreate == "0" || mayCreate == "false" {
-		return scopeUpload
+// scopesFromForm reads the scope checkboxes of a token form. A token that may
+// do nothing is a token nobody would issue, so at least one is required.
+// allowCreate is false for project-scoped tokens: they cannot create projects
+// whatever the form says, so the row states that rather than implying
+// otherwise.
+func scopesFromForm(read, upload, create string, allowCreate bool) (string, string) {
+	var scopes []string
+	if checked(read) {
+		scopes = append(scopes, scopeRead)
 	}
-	return scopeUpload + "," + scopeCreate
+	if checked(upload) {
+		scopes = append(scopes, scopeUpload)
+	}
+	if allowCreate && checked(create) {
+		scopes = append(scopes, scopeCreate)
+	}
+	if len(scopes) == 0 {
+		return "", "A token needs at least one scope: read, upload or create."
+	}
+	return strings.Join(scopes, ","), ""
+}
+
+func checked(v string) bool {
+	return v != "" && v != "0" && v != "false"
+}
+
+// tokenScopeList is a token's scopes for display.
+func tokenScopeList(token *database.APIToken) []string {
+	var out []string
+	for _, s := range []string{scopeRead, scopeUpload, scopeCreate} {
+		if tokenAllows(token, s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // tokenAllows reports whether a token carries one scope. Existing tokens are

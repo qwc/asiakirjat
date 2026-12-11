@@ -157,12 +157,12 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	// Search
 	mux.HandleFunc("GET "+bp+"/search", h.withSession(h.handleSearchPage))
-	mux.HandleFunc("GET "+bp+"/api/search", h.withSession(h.handleAPISearch))
+	mux.HandleFunc("GET "+bp+"/api/search", h.withReadAuth(h.handleAPISearch))
 
 	// API endpoints
-	mux.HandleFunc("GET "+bp+"/api/projects", h.withSession(h.handleAPIProjects))
+	mux.HandleFunc("GET "+bp+"/api/projects", h.withReadAuth(h.handleAPIProjects))
 	mux.HandleFunc("POST "+bp+"/api/projects", h.handleAPICreateProject)
-	mux.HandleFunc("GET "+bp+"/api/project/{slug}/versions", h.withSession(h.handleAPIVersions))
+	mux.HandleFunc("GET "+bp+"/api/project/{slug}/versions", h.withReadAuth(h.handleAPIVersions))
 	mux.HandleFunc("POST "+bp+"/api/project/{slug}/upload", h.handleAPIUpload)
 	mux.HandleFunc("POST "+bp+"/api/upload", h.handleAPIUploadGeneral)
 
