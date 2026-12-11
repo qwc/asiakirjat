@@ -242,7 +242,7 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 
 	// Enforce retention after uploading a version the project does not keep
 	// indefinitely — also tracked.
-	if !isReupload && !h.versionKeeper(project)(tag) {
+	if !isReupload && !h.versionKeeper(ctx, project)(tag) {
 		h.runJob(func(ctx context.Context) {
 			h.enforceRetentionPolicy(ctx, project)
 		})

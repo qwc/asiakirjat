@@ -131,7 +131,7 @@ func (h *Handler) handleServeLatest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	tag := h.projectLatestVersionTag(project, versions)
+	tag := h.projectLatestVersionTag(ctx, project, versions)
 	if tag == "" {
 		http.Error(w, "No versions available", http.StatusNotFound)
 		return

@@ -9,6 +9,7 @@ import (
 
 	"github.com/qwc/asiakirjat/internal/auth"
 	"github.com/qwc/asiakirjat/internal/database"
+	"github.com/qwc/asiakirjat/internal/projects"
 	"github.com/qwc/asiakirjat/internal/validation"
 )
 
@@ -52,6 +53,9 @@ func (h *Handler) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 		"User":   auth.UserFromContext(ctx),
 		"Orgs":   views,
 		"Groups": h.availableAccessGroups(ctx),
+		// What an org without its own retention defaults passes on.
+		"InstanceRetention":   instanceRetentionLabel(h.config.Retention.NonSemverDays),
+		"InstanceKeepPattern": instanceKeepLabel(h.config.Retention.KeepPattern),
 	}
 	applyFlash(data, r, map[string]string{
 		"created":   "Organization created.",
@@ -111,6 +115,27 @@ func (h *Handler) handleAdminUpdateOrg(w http.ResponseWriter, r *http.Request) {
 	}
 	org.Name = name
 	org.Description = strings.TrimSpace(r.FormValue("description"))
+
+	// Retention defaults for the org's projects (#160). Empty inherits the
+	// instance default; 0 days means keep everything.
+	keepPattern := strings.TrimSpace(r.FormValue("version_keep_pattern"))
+	if err := projects.ValidateVersionKeepPattern(keepPattern); err != nil {
+		h.orgError(w, r, "Invalid version keep pattern: "+err.Error())
+		return
+	}
+	org.VersionKeepPattern = nil
+	if keepPattern != "" {
+		org.VersionKeepPattern = &keepPattern
+	}
+	org.RetentionDays = nil
+	if rd := strings.TrimSpace(r.FormValue("retention_days")); rd != "" {
+		days, err := strconv.Atoi(rd)
+		if err != nil || days < 0 {
+			h.orgError(w, r, "Retention is a number of days: 0 for unlimited, or empty to use the instance default.")
+			return
+		}
+		org.RetentionDays = &days
+	}
 
 	if err := h.orgs.Update(ctx, org); err != nil {
 		h.logger.ErrorContext(ctx, "updating org", "org_id", id, "error", err)
@@ -198,4 +223,18 @@ func (h *Handler) availableAccessGroups(ctx context.Context) []database.AccessGr
 		return nil
 	}
 	return groups
+}
+
+func instanceRetentionLabel(days int) string {
+	if days > 0 {
+		return "Instance default: " + strconv.Itoa(days) + " days"
+	}
+	return "Instance default: unlimited"
+}
+
+func instanceKeepLabel(pattern string) string {
+	if pattern != "" {
+		return "Instance default: " + pattern
+	}
+	return "Instance default: semver-looking tags"
 }

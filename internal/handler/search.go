@@ -283,7 +283,7 @@ func (h *Handler) getLatestVersionTags(ctx context.Context) map[string]string {
 		if err != nil || len(versions) == 0 {
 			continue
 		}
-		result[p.Slug] = h.projectLatestVersionTag(&p, versions)
+		result[p.Slug] = h.projectLatestVersionTag(ctx, &p, versions)
 	}
 
 	h.latestTags.set(now, result)

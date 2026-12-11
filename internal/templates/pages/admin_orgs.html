@@ -65,8 +65,21 @@
                         <label>Description</label>
                         <input type="text" name="description" value="{{.Org.Description}}">
                     </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group form-group-wide">
+                        <label>Versions to keep (regex)</label>
+                        <input type="text" name="version_keep_pattern"
+                            value="{{if .Org.VersionKeepPattern}}{{.Org.VersionKeepPattern}}{{end}}" placeholder="{{$.InstanceKeepPattern}}">
+                    </div>
+                    <div class="form-group">
+                        <label>Retention for other versions (days)</label>
+                        <input type="number" name="retention_days" min="0"
+                            value="{{if .Org.RetentionDays}}{{.Org.RetentionDays}}{{end}}" placeholder="{{$.InstanceRetention}}">
+                    </div>
                     <button type="submit" class="btn btn-secondary">Save</button>
                 </div>
+                <small class="hint-text">Retention defaults for this organization's projects. A project's own setting wins; empty here inherits the instance default. 0 days keeps everything.</small>
             </form>
 
             <h3>Who can reach every project in this organization</h3>

@@ -311,11 +311,16 @@ const DefaultOrgSlug = "default"
 // Orgs do not appear in URLs, so an org slug can never collide with a
 // project slug.
 type Org struct {
-	ID          int64     `db:"id"`
-	Slug        string    `db:"slug"`
-	Name        string    `db:"name"`
-	Description string    `db:"description"`
-	CreatedAt   time.Time `db:"created_at"`
+	ID          int64  `db:"id"`
+	Slug        string `db:"slug"`
+	Name        string `db:"name"`
+	Description string `db:"description"`
+	// RetentionDays and VersionKeepPattern are the defaults for the org's
+	// projects (issue #160): a project's own value wins, then these, then the
+	// config. Nil inherits; RetentionDays 0 means keep everything.
+	RetentionDays      *int      `db:"retention_days"`
+	VersionKeepPattern *string   `db:"version_keep_pattern"`
+	CreatedAt          time.Time `db:"created_at"`
 }
 
 // AccessGroup is a named set of subjects — users, LDAP groups, OAuth2 groups,

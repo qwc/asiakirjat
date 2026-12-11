@@ -72,8 +72,8 @@ func latestVersionTag(versions []database.Version, pinnedVersion *string, keep f
 
 // projectLatestVersionTag resolves the latest version of one project under the
 // keep pattern that governs it.
-func (h *Handler) projectLatestVersionTag(project *database.Project, versions []database.Version) string {
-	return latestVersionTag(versions, project.PinnedVersion, h.versionKeeper(project))
+func (h *Handler) projectLatestVersionTag(ctx context.Context, project *database.Project, versions []database.Version) string {
+	return latestVersionTag(versions, project.PinnedVersion, h.versionKeeper(ctx, project))
 }
 
 // filterAccessibleProjects is a thin forwarder to access.Checker.FilterAccessible;
@@ -112,7 +112,7 @@ func (h *Handler) handleFrontpage(w http.ResponseWriter, r *http.Request) {
 			card.OrgName = orgNames[*p.OrgID]
 		}
 		versions, _ := h.versions.ListByProject(ctx, p.ID)
-		card.LatestVersion = h.projectLatestVersionTag(&p, versions)
+		card.LatestVersion = h.projectLatestVersionTag(ctx, &p, versions)
 		projects = append(projects, card)
 	}
 

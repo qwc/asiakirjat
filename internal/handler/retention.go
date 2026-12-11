@@ -11,25 +11,60 @@ import (
 	"github.com/qwc/asiakirjat/internal/docs"
 )
 
-// effectiveRetentionDays returns the retention policy for a project in days.
-// Per-project override takes precedence over the global default.
-// Returns 0 for unlimited (no auto-deletion).
-func (h *Handler) effectiveRetentionDays(project *database.Project) int {
+// projectOrg returns the organization a project belongs to, or nil if it has
+// none or it cannot be read. Retention then falls through to the config,
+// which is what a project without an org always did.
+func (h *Handler) projectOrg(ctx context.Context, project *database.Project) *database.Org {
+	if project.OrgID == nil || h.orgs == nil {
+		return nil
+	}
+	org, err := h.orgs.GetByID(ctx, *project.OrgID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "retention: reading the project's organization, using the instance defaults",
+			"project", project.Slug, "error", err)
+		return nil
+	}
+	return org
+}
+
+// inheritedRetentionDays is the retention period a project gets when it sets
+// none itself: its organization's (#160), else the config's. The source is
+// "org" or "config". 0 means unlimited.
+func (h *Handler) inheritedRetentionDays(ctx context.Context, project *database.Project) (int, string) {
+	if org := h.projectOrg(ctx, project); org != nil && org.RetentionDays != nil {
+		return *org.RetentionDays, "org"
+	}
+	return h.config.Retention.NonSemverDays, "config"
+}
+
+// effectiveRetentionDays returns the retention policy for a project in days:
+// the project's own, else its organization's, else the config's. Returns 0
+// for unlimited (no auto-deletion).
+func (h *Handler) effectiveRetentionDays(ctx context.Context, project *database.Project) int {
 	if project.RetentionDays != nil {
 		return *project.RetentionDays
 	}
-	return h.config.Retention.NonSemverDays
+	days, _ := h.inheritedRetentionDays(ctx, project)
+	return days
+}
+
+// inheritedKeepPattern is the keep pattern a project gets when it sets none
+// itself, and where it came from: "org" or "config".
+func (h *Handler) inheritedKeepPattern(ctx context.Context, project *database.Project) (string, string) {
+	if org := h.projectOrg(ctx, project); org != nil && org.VersionKeepPattern != nil && *org.VersionKeepPattern != "" {
+		return *org.VersionKeepPattern, "org"
+	}
+	return h.config.Retention.KeepPattern, "config"
 }
 
 // effectiveKeepPattern returns the keep pattern that applies to a project and
-// where it came from. A project's own pattern wins over the instance default;
-// an empty result means neither is set and the built-in "looks version-shaped"
-// rule applies.
-func (h *Handler) effectiveKeepPattern(project *database.Project) (pattern, source string) {
+// where it came from: "project", "org" or "config". An empty result means
+// none is set and the built-in "looks version-shaped" rule applies.
+func (h *Handler) effectiveKeepPattern(ctx context.Context, project *database.Project) (pattern, source string) {
 	if project.VersionKeepPattern != nil && *project.VersionKeepPattern != "" {
 		return *project.VersionKeepPattern, "project"
 	}
-	return h.config.Retention.KeepPattern, "config"
+	return h.inheritedKeepPattern(ctx, project)
 }
 
 // versionKeeper reports, for one project, whether a version tag is worth
@@ -46,8 +81,8 @@ func (h *Handler) effectiveKeepPattern(project *database.Project) (pattern, sour
 // not to wipe a project's history. The admin UI rejects invalid project
 // patterns, so this covers a bad value in config or one that reached the
 // database another way.
-func (h *Handler) versionKeeper(project *database.Project) func(tag string) bool {
-	pattern, source := h.effectiveKeepPattern(project)
+func (h *Handler) versionKeeper(ctx context.Context, project *database.Project) func(tag string) bool {
+	pattern, source := h.effectiveKeepPattern(ctx, project)
 	if pattern == "" {
 		return docs.IsSemver
 	}
@@ -75,13 +110,13 @@ type versionExpiry struct {
 // page cannot promise something the cleanup pass then contradicts. Returns nil
 // when the project has no retention period, which is the shipped default
 // (retention.nonsemver_days = 0): nothing expires, so nothing is claimed.
-func (h *Handler) versionExpiries(project *database.Project, versions []database.Version) map[string]versionExpiry {
-	days := h.effectiveRetentionDays(project)
+func (h *Handler) versionExpiries(ctx context.Context, project *database.Project, versions []database.Version) map[string]versionExpiry {
+	days := h.effectiveRetentionDays(ctx, project)
 	if days <= 0 {
 		return nil
 	}
 
-	keep := h.versionKeeper(project)
+	keep := h.versionKeeper(ctx, project)
 	pinned := ""
 	if project.PinnedVersion != nil {
 		pinned = *project.PinnedVersion
@@ -120,12 +155,12 @@ func humanizeDaysLeft(d time.Duration) string {
 // enforceRetentionPolicy deletes versions the project does not consider worth
 // keeping once they are older than its retention period.
 func (h *Handler) enforceRetentionPolicy(ctx context.Context, project *database.Project) {
-	days := h.effectiveRetentionDays(project)
+	days := h.effectiveRetentionDays(ctx, project)
 	if days <= 0 {
 		return
 	}
 
-	keep := h.versionKeeper(project)
+	keep := h.versionKeeper(ctx, project)
 
 	// A pin outranks the keep pattern (issue #141). Pinning says "this is the
 	// version people should land on", which is the same claim the pattern
@@ -197,7 +232,7 @@ func (h *Handler) runRetentionCleanup(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if h.effectiveRetentionDays(&projects[i]) > 0 {
+		if h.effectiveRetentionDays(ctx, &projects[i]) > 0 {
 			h.enforceRetentionPolicy(ctx, &projects[i])
 		}
 	}
