@@ -139,10 +139,17 @@ func (h *Handler) handleAdminCreateRobot(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// An instance-administrator robot is what the management API (#198)
+	// authenticates as: the role authorizes, a manage-scoped token narrows
+	// it to that API. Every other robot reaches only what it is granted.
+	role := "viewer"
+	if checked(r.FormValue("instance_admin")) {
+		role = "admin"
+	}
 	user := &database.User{
 		Username:   username,
 		AuthSource: "robot",
-		Role:       "viewer",
+		Role:       role,
 		IsRobot:    true,
 	}
 
@@ -306,9 +313,9 @@ func (h *Handler) handleAdminGenerateToken(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	// A project-scoped token cannot create projects whatever the form says,
-	// so its row does not claim it.
-	scopes, problem := scopesFromForm(r.FormValue("scope_read"), r.FormValue("scope_upload"),
-		r.FormValue("may_create"), projectID == nil)
+	// so its row does not claim it. Managing the instance needs both a robot
+	// that is an instance administrator and a token for the whole instance.
+	scopes, problem := scopesFromForm(r, projectID == nil, projectID == nil && robot.Role == "admin")
 	if problem != "" {
 		h.robotError(w, r, problem)
 		return

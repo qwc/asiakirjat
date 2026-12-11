@@ -217,3 +217,14 @@ func (s *AccessGroupStore) ListMembersBySource(ctx context.Context, source strin
 	}
 	return members, nil
 }
+
+// SetManagedBy marks the access group as managed from outside Asiakirjat (issue
+// #198), or hands it back with nil. Update leaves the column alone, so the
+// web UI cannot clear it by saving a form.
+func (s *AccessGroupStore) SetManagedBy(ctx context.Context, id int64, managedBy *string) error {
+	query := `UPDATE access_groups SET managed_by = ? WHERE id = ?`
+	if _, err := s.db.ExecContext(ctx, s.db.Rebind(query), managedBy, id); err != nil {
+		return fmt.Errorf("setting access group managed_by: %w", err)
+	}
+	return nil
+}

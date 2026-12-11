@@ -17,6 +17,7 @@ What a token may do is set by its **scopes**:
 | `read` | `GET /api/projects`, `GET /api/project/{slug}/versions`, `GET /api/search` |
 | `upload` | uploading versions |
 | `create` | creating projects (global tokens only) |
+| `manage` | the [Management API](management-api.md) under `/api/manage/` (instance-administrator robots, global tokens only) |
 
 A token limited to one project reads, searches and uploads within that project only, whatever else its robot is granted.
 

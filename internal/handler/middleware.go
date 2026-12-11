@@ -60,6 +60,37 @@ func (h *Handler) withReadAuth(next http.HandlerFunc) http.HandlerFunc {
 	})
 }
 
+// withManageAuth guards the management API (#198), which tools such as
+// Terraform use to administer orgs, projects and access. It takes a bearer
+// token only: a browser session posting JSON here would need CSRF protection
+// the web UI already provides through its own forms, and nothing in a browser
+// needs this API.
+//
+// The token must carry the manage scope and must not be limited to one
+// project, and its robot must be an instance administrator: the role
+// authorizes, the scope narrows, as everywhere else (#155).
+func (h *Handler) withManageAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, token := h.tokenAuth.AuthenticateRequestWithToken(r)
+		if user == nil {
+			h.jsonError(w, "Unauthorized: the management API takes a bearer token with the manage scope", http.StatusUnauthorized)
+			return
+		}
+		if !tokenAllows(token, scopeManage) || token.ProjectID != nil {
+			h.jsonError(w, "Forbidden: this token may not manage; issue one with the manage scope for the whole instance", http.StatusForbidden)
+			return
+		}
+		if user.Role != "admin" {
+			h.jsonError(w, "Forbidden: the management API needs an instance administrator", http.StatusForbidden)
+			return
+		}
+		logging.SetUser(r.Context(), user.Username)
+		ctx := auth.ContextWithUser(r.Context(), user)
+		ctx = context.WithValue(ctx, tokenCtxKey{}, token)
+		next(w, r.WithContext(ctx))
+	}
+}
+
 // tokenProjectScope returns the project a request's token is limited to, or
 // nil for a session, an anonymous caller or a global token.
 func tokenProjectScope(ctx context.Context) *int64 {

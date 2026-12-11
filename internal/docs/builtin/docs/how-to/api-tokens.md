@@ -29,12 +29,15 @@ A robot may hold several tokens — one per pipeline is the usual arrangement. T
 
 A robot holds the **viewer** role and reaches what it has been granted, exactly like a person. A robot with no grants can authenticate and do nothing.
 
+Tick **Instance administrator** when creating a robot for a tool that administers the instance as code, such as Terraform. Such a robot holds the **admin** role and reaches everything; it is the only kind that can be given a **Manage** token. See [Management API](../reference/management-api.md).
+
 When generating a token you can:
 
 - **Choose its scopes**:
   - **Read** lists projects and versions and searches.
   - **Upload** pushes versions.
   - **Create projects** is described below.
+  - **Manage** uses the [Management API](../reference/management-api.md). Offered only for an instance-administrator robot, on a token not limited to one project.
 
   A dashboard needs only Read. A pipeline that checks whether a version already exists needs Read and Upload.
 - **Limit it to one project** — it then reaches only that project, whatever else the robot may be granted
