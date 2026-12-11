@@ -67,7 +67,7 @@ Supports: .zip, .tar.gz, .tgz, .tar.bz2, .tbz2, .tar.xz, .txz, .7z
 Workflows live in `.forgejo/workflows/`:
 
 - **ci.yml** — Runs tests, builds binary, and pushes a Docker image on every push to `main`
-- **release.yml** — Triggered by `v*` tags; runs tests, uploads amd64/arm64 binaries to the release, builds `:<tag>-amd64` (runner `docker`) and `:<tag>-arm64` (runner `homelab`) natively with kaniko, joins them with crane into the multi-arch `:<tag>` and `:latest`, then sends a deploy notification via `repository_dispatch`
+- **release.yml** — Triggered by `v*` tags; runs tests, uploads amd64/arm64 binaries to the release, builds `:<tag>-amd64` (runner `docker`) and `:<tag>-arm64` (runner `homelab`) natively with kaniko, joins them with crane into the multi-arch `:<tag>` (and `:latest`, unless the tag is a pre-release like `v1.2.0-rc1`), then sends a deploy notification via `repository_dispatch`
 
 The Dockerfile accepts a `VERSION` build arg (default `dev`) injected via ldflags into `main.version`.
 

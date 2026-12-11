@@ -119,7 +119,12 @@ jobs:
             --manifest ${IMAGE}:${TAG}-amd64 \
             --manifest ${IMAGE}:${TAG}-arm64 \
             --tag ${IMAGE}:${TAG}
-          crane tag ${IMAGE}:${TAG} latest
+          # Pre-releases (v1.2.0-rc1) get their own tag only; :latest
+          # stays on the last real release.
+          case "${TAG}" in
+            *-*) echo "Pre-release ${TAG}: leaving :latest alone" ;;
+            *) crane tag ${IMAGE}:${TAG} latest ;;
+          esac
           # Fail the release if the index is not what we meant to publish.
           PLATFORMS=$(crane manifest ${IMAGE}:${TAG} | grep -o '"architecture":"[a-z0-9]*"' | sort | tr '\n' ' ')
           echo "Published ${IMAGE}:${TAG} for: ${PLATFORMS}"
