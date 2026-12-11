@@ -155,6 +155,7 @@ type AccessGroupStore interface {
 	ListMembersBySource(ctx context.Context, source string) ([]database.AccessGroupMember, error)
 	AddMember(ctx context.Context, m *database.AccessGroupMember) error
 	RemoveMember(ctx context.Context, memberID int64) error
+	SetMemberSource(ctx context.Context, memberID int64, source string) error
 
 	ListMembersBySubjectType(ctx context.Context, subjectType string) ([]database.AccessGroupMember, error)
 	ListResolvedForUser(ctx context.Context, userID int64, source string) ([]int64, error)

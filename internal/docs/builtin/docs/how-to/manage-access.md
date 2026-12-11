@@ -117,6 +117,11 @@ coexist: provision the baseline in the file, handle exceptions in the UI.
 An entry naming a project, group or user that does not exist is skipped and
 logged, not fatal — one typo does not stop the server.
 
+To manage access from a tool such as Terraform instead, use the
+[Management API](../reference/management-api.md). It owns the members it
+writes the same way: config's members, the API's and those added in the UI
+sit side by side in one group, and each owner changes only its own.
+
 Two older keys are retired. `auth.ldap.project_groups` and
 `auth.oauth2.project_groups` are still applied, translated into a group plus a
 grant, and warn at startup. `access.private` is **not** applied: it granted

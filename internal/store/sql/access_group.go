@@ -140,6 +140,20 @@ func (s *AccessGroupStore) RemoveMember(ctx context.Context, memberID int64) err
 	return nil
 }
 
+// SetMemberSource hands a member row to another owner: the management API
+// adopts a row it is asked to declare, and gives its rows back to the UI
+// when a group is released.
+func (s *AccessGroupStore) SetMemberSource(ctx context.Context, memberID int64, source string) error {
+	if !database.ValidGrantSource(source) {
+		return fmt.Errorf("invalid member source %q", source)
+	}
+	query := `UPDATE access_group_members SET source = ? WHERE id = ?`
+	if _, err := s.db.ExecContext(ctx, s.db.Rebind(query), source, memberID); err != nil {
+		return fmt.Errorf("setting access group member source: %w", err)
+	}
+	return nil
+}
+
 // ListMembersBySubjectType returns every member naming an auth-provider group
 // of this type, for the login sync to match in Go: LDAP DNs need comparing as
 // DNs, which SQL cannot do.

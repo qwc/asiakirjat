@@ -1,6 +1,6 @@
 # Management API
 
-The management API administers an instance as code: tools such as Terraform create and change organizations and projects through it instead of through the web UI. Everything lives under `/api/manage/`.
+The management API administers an instance as code: tools such as Terraform create and change organizations, projects and access groups through it instead of through the web UI. Everything lives under `/api/manage/`.
 
 Uploads, versions and pins are not part of it. They change at runtime, through CI, and do not belong in a tool's state.
 
@@ -129,4 +129,53 @@ A project created through this API gets no implicit grant for the robot that cre
 curl -X POST https://docs.example.com/api/manage/projects \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"slug": "handbook", "name": "Handbook", "org_id": 4, "exposure": "authenticated", "managed_by": "terraform"}'
+```
+
+## Access groups
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/manage/groups` | List all; `?name=` finds one |
+| `POST` | `/api/manage/groups` | Create |
+| `GET` | `/api/manage/groups/{id}` | Read |
+| `PUT` | `/api/manage/groups/{id}` | Replace |
+| `DELETE` | `/api/manage/groups/{id}` | Delete; `?force=true` if it still grants access |
+| `DELETE` | `/api/manage/groups/{id}/managed` | Hand back to the web UI |
+
+An access group:
+
+```json
+{
+  "id": 3,
+  "name": "Writers",
+  "description": "Documentation team",
+  "members": [
+    {"type": "ldap_group", "identifier": "cn=writers,ou=groups,dc=example,dc=com"},
+    {"type": "user", "identifier": "alice"}
+  ],
+  "other_members": [
+    {"type": "user", "identifier": "bob", "source": "manual"}
+  ],
+  "grant_count": 2,
+  "managed_by": "terraform"
+}
+```
+
+| Field | |
+|---|---|
+| `name` | Required and unique. `config.yaml` refers to groups by name, so renaming one it names makes the next startup create a new group under the old name. |
+| `members` | The members this API declares. Each has a `type` (`user`, `ldap_group` or `oauth2_group`) and an `identifier`: a username, an LDAP group DN, or an OAuth2 group name. See [Access Groups](../how-to/manage-access.md). |
+| `other_members` | Read-only. Members added in the web UI (`manual`) or by `config.yaml` (`config`). |
+| `grant_count` | Read-only. How many organizations and projects the group has access to. |
+
+The API owns only the members it wrote. A replace adds and removes those, and leaves `other_members` alone, so people added in the web UI keep their place. Declaring a member that was added in the web UI takes it over: it moves to `members`, and leaving it out of a later replace removes it. Declaring one that `config.yaml` adds is refused with `409`; remove it from `config.yaml` first.
+
+Handing a group back to the web UI turns its `members` into ordinary members the UI can remove.
+
+**Deleting** a group removes its grants with it. A group that still grants access is refused with `409` unless the request adds `?force=true`, since those grants may not be the caller's.
+
+```bash
+curl -X POST https://docs.example.com/api/manage/groups \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"name": "Writers", "members": [{"type": "user", "identifier": "alice"}], "managed_by": "terraform"}'
 ```
