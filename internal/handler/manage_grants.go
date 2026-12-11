@@ -136,3 +136,150 @@ func grantFilter(r *http.Request) func(manageGrant) bool {
 		return idMatches("group_id", g.GroupID) && idMatches("org_id", g.OrgID) && idMatches("project_id", g.ProjectID)
 	}
 }
+
+func (h *Handler) handleManageListGrants(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	grants, err := h.accessGrants.List(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "listing access grants", "error", err)
+		h.jsonError(w, "Failed to list grants", http.StatusInternalServerError)
+		return
+	}
+	keep := grantFilter(r)
+	out := make([]manageGrant, 0, len(grants))
+	for i := range grants {
+		if g := h.grantToManage(ctx, &grants[i]); keep(g) {
+			out = append(out, g)
+		}
+	}
+	writeManageJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) handleManageGetGrant(w http.ResponseWriter, r *http.Request) {
+	if grant, ok := h.manageGrantFromPath(w, r); ok {
+		writeManageJSON(w, http.StatusOK, h.grantToManage(r.Context(), grant))
+	}
+}
+
+// handleManageCreateGrant creates a grant, or adopts one made in the UI on
+// the same subject and scope: declaring it is taking it over.
+func (h *Handler) handleManageCreateGrant(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req manageGrantRequest
+	if err := decodeManageJSON(r, &req); err != nil {
+		h.jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	grant, problem := h.resolveManageGrant(ctx, &req)
+	if problem != "" {
+		h.jsonError(w, problem, http.StatusBadRequest)
+		return
+	}
+	existing, err := h.existingGrant(ctx, grant)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "looking up access grant", "error", err)
+		h.jsonError(w, "Failed to create grant", http.StatusInternalServerError)
+		return
+	}
+	if existing != nil {
+		switch existing.Source {
+		case database.GrantSourceConfig:
+			h.jsonError(w, "this grant is declared in config.yaml; remove it there first", http.StatusConflict)
+			return
+		case database.GrantSourceAPI:
+			h.jsonError(w, fmt.Sprintf("this grant already exists with id %d; import it instead", existing.ID), http.StatusConflict)
+			return
+		}
+	}
+	if !h.writeGrant(w, r, grant) {
+		return
+	}
+	writeManageJSON(w, http.StatusCreated, h.grantToManage(ctx, grant))
+}
+
+// handleManageUpdateGrant changes a grant's role. Its subject and scope are
+// what the grant is; changing them means replacing the grant.
+func (h *Handler) handleManageUpdateGrant(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	existing, ok := h.manageGrantFromPath(w, r)
+	if !ok || !h.notConfigGrant(w, existing) {
+		return
+	}
+	var req manageGrantRequest
+	if err := decodeManageJSON(r, &req); err != nil {
+		h.jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	grant, problem := h.resolveManageGrant(ctx, &req)
+	if problem != "" {
+		h.jsonError(w, problem, http.StatusBadRequest)
+		return
+	}
+	if !sameGrantEdge(grant, existing) {
+		h.jsonError(w, "a grant's subject and scope cannot change; create a new grant instead", http.StatusBadRequest)
+		return
+	}
+	if !h.writeGrant(w, r, grant) {
+		return
+	}
+	writeManageJSON(w, http.StatusOK, h.grantToManage(ctx, grant))
+}
+
+func (h *Handler) handleManageDeleteGrant(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	grant, ok := h.manageGrantFromPath(w, r)
+	if !ok || !h.notConfigGrant(w, grant) {
+		return
+	}
+	if _, err := h.accessGrants.Revoke(ctx, grant.ID); err != nil {
+		h.logger.ErrorContext(ctx, "revoking access grant via management API", "grant_id", grant.ID, "error", err)
+		h.jsonError(w, "Failed to delete grant", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleManageReleaseGrant hands a grant back to the web UI unchanged.
+func (h *Handler) handleManageReleaseGrant(w http.ResponseWriter, r *http.Request) {
+	grant, ok := h.manageGrantFromPath(w, r)
+	if !ok || !h.notConfigGrant(w, grant) {
+		return
+	}
+	grant.Source = database.GrantSourceManual
+	if h.writeGrant(w, r, grant) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handler) notConfigGrant(w http.ResponseWriter, grant *database.AccessGrant) bool {
+	if grant.Source == database.GrantSourceConfig {
+		h.jsonError(w, "this grant is declared in config.yaml; change it there", http.StatusConflict)
+		return false
+	}
+	return true
+}
+
+// writeGrant stores a grant. Grant upserts on subject and scope, so this also
+// adopts a UI grant on the same edge.
+func (h *Handler) writeGrant(w http.ResponseWriter, r *http.Request, grant *database.AccessGrant) bool {
+	if err := h.accessGrants.Grant(r.Context(), grant); err != nil {
+		h.logger.ErrorContext(r.Context(), "writing access grant via management API", "error", err)
+		h.jsonError(w, "Failed to write grant", http.StatusInternalServerError)
+		return false
+	}
+	return true
+}
+
+func (h *Handler) manageGrantFromPath(w http.ResponseWriter, r *http.Request) (*database.AccessGrant, bool) {
+	id, ok := pathID(r)
+	if !ok {
+		h.jsonError(w, "invalid grant id", http.StatusBadRequest)
+		return nil, false
+	}
+	grant, err := h.accessGrants.GetByID(r.Context(), id)
+	if err != nil || grant == nil {
+		h.jsonError(w, "grant not found", http.StatusNotFound)
+		return nil, false
+	}
+	return grant, true
+}
