@@ -175,6 +175,8 @@ type UserGrants struct {
 type AccessGrantStore interface {
 	Grant(ctx context.Context, g *database.AccessGrant) error
 	Revoke(ctx context.Context, id int64) (bool, error)
+	GetByID(ctx context.Context, id int64) (*database.AccessGrant, error)
+	List(ctx context.Context) ([]database.AccessGrant, error)
 	ListByProject(ctx context.Context, projectID int64) ([]database.AccessGrant, error)
 	ListByOrg(ctx context.Context, orgID int64) ([]database.AccessGrant, error)
 	ListByUser(ctx context.Context, userID int64) ([]database.AccessGrant, error)

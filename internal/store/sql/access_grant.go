@@ -105,6 +105,25 @@ func (s *AccessGrantStore) Revoke(ctx context.Context, id int64) (bool, error) {
 	return affected > 0, nil
 }
 
+// GetByID returns one grant, or sql.ErrNoRows wrapped when there is none.
+func (s *AccessGrantStore) GetByID(ctx context.Context, id int64) (*database.AccessGrant, error) {
+	var grant database.AccessGrant
+	query := `SELECT * FROM access_grants WHERE id = ?`
+	if err := s.db.GetContext(ctx, &grant, s.db.Rebind(query), id); err != nil {
+		return nil, fmt.Errorf("getting access grant: %w", err)
+	}
+	return &grant, nil
+}
+
+// List returns every grant, for the management API to filter and read.
+func (s *AccessGrantStore) List(ctx context.Context) ([]database.AccessGrant, error) {
+	var grants []database.AccessGrant
+	if err := s.db.SelectContext(ctx, &grants, `SELECT * FROM access_grants ORDER BY id`); err != nil {
+		return nil, fmt.Errorf("listing access grants: %w", err)
+	}
+	return grants, nil
+}
+
 func (s *AccessGrantStore) ListByProject(ctx context.Context, projectID int64) ([]database.AccessGrant, error) {
 	var grants []database.AccessGrant
 	query := `SELECT * FROM access_grants WHERE project_id = ? ORDER BY id`

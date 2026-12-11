@@ -1,6 +1,6 @@
 # Management API
 
-The management API administers an instance as code: tools such as Terraform create and change organizations, projects and access groups through it instead of through the web UI. Everything lives under `/api/manage/`.
+The management API administers an instance as code: tools such as Terraform create and change organizations, projects, access groups and grants through it instead of through the web UI. Everything lives under `/api/manage/`.
 
 Uploads, versions and pins are not part of it. They change at runtime, through CI, and do not belong in a tool's state.
 
@@ -39,6 +39,8 @@ The manage scope does not stand in for the others: a token that should also read
 Everything written through this API records what manages it in `managed_by`. A request may set it, e.g. `"managed_by": "terraform"`; without it the value is `api`. It must be 1-64 lowercase letters, digits, dots, dashes or underscores.
 
 To hand an object back to the web UI without changing anything else, send `DELETE` to its `/managed` path.
+
+Grants and group members have no `managed_by`. They already record who owns them in `source`: `manual` for the web UI, `config` for `config.yaml`, and `api` for this API.
 
 ## Organizations
 
@@ -178,4 +180,46 @@ Handing a group back to the web UI turns its `members` into ordinary members the
 curl -X POST https://docs.example.com/api/manage/groups \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"name": "Writers", "members": [{"type": "user", "identifier": "alice"}], "managed_by": "terraform"}'
+```
+
+## Grants
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/manage/grants` | List all; `?group_id=`, `?user=`, `?org_id=` and `?project_id=` narrow it |
+| `POST` | `/api/manage/grants` | Create |
+| `GET` | `/api/manage/grants/{id}` | Read |
+| `PUT` | `/api/manage/grants/{id}` | Replace; only the role can change |
+| `DELETE` | `/api/manage/grants/{id}` | Revoke |
+| `DELETE` | `/api/manage/grants/{id}/managed` | Hand back to the web UI |
+
+A grant gives a group or a user a role on an organization or a project. See [Manage Access](../how-to/manage-access.md).
+
+```json
+{
+  "id": 21,
+  "group_id": 3,
+  "user": null,
+  "org_id": null,
+  "project_id": 12,
+  "role": "editor",
+  "source": "api"
+}
+```
+
+| Field | |
+|---|---|
+| `group_id`, `user` | Exactly one. `user` is a username; the user must exist, which for LDAP and OAuth2 users means they have signed in once. Granting to a group avoids that. |
+| `org_id`, `project_id` | Exactly one. A grant on an organization applies to every project in it. |
+| `role` | `viewer`, `editor` or `admin`. |
+| `source` | Read-only. `api` for grants this API owns. |
+
+A grant's subject and scope are what it is: a request that changes either is a `400`. Create a new grant and delete the old one instead.
+
+Creating a grant that already exists through this API is a `409`; import it instead. Creating one where the web UI already granted the same subject on the same scope takes that grant over, with the requested role. A grant `config.yaml` declares cannot be created, changed or revoked here: each is a `409`. Change it in `config.yaml`. If `config.yaml` later declares a grant this API owns, the next startup takes it over and its `source` becomes `config`.
+
+```bash
+curl -X POST https://docs.example.com/api/manage/grants \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"group_id": 3, "project_id": 12, "role": "editor"}'
 ```
