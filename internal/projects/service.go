@@ -53,6 +53,11 @@ type CreateOptions struct {
 	RetentionDays *int
 	AccessListID  *int64
 	Creator       *database.User
+	// NoOwnerGrant skips the grants that make the creator an owner of the
+	// new project. The management API (#198) sets it: there the creator is
+	// a tool such as Terraform, not an owner, and access is declared as
+	// grants of its own. CreatedBy is still recorded as provenance.
+	NoOwnerGrant bool
 }
 
 // ExposureFromVisibility maps a legacy visibility onto the exposure that means
@@ -229,7 +234,7 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*database.Pro
 		s.logger.ErrorContext(ctx, "creating project directory", "project", opts.Slug, "error", err)
 	}
 
-	if opts.Creator != nil &&
+	if opts.Creator != nil && !opts.NoOwnerGrant &&
 		opts.Creator.Role != "admin" &&
 		opts.Exposure != database.ExposurePublic {
 		grant := &database.ProjectAccess{
@@ -250,7 +255,7 @@ func (s *Service) Create(ctx context.Context, opts CreateOptions) (*database.Pro
 	// Admins are included: their instance role already covers every project,
 	// but recording the grant keeps the project's access list honest about
 	// who owns it, and survives a later demotion.
-	if opts.Creator != nil && s.grants != nil {
+	if opts.Creator != nil && !opts.NoOwnerGrant && s.grants != nil {
 		if err := s.grants.Grant(ctx, &database.AccessGrant{
 			UserID:    &opts.Creator.ID,
 			ProjectID: &project.ID,

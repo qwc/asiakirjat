@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -429,13 +430,25 @@ func (h *Handler) handleAdminDeleteProject(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if err := h.removeProject(ctx, project); err != nil {
+		h.logger.ErrorContext(ctx, "deleting project", "error", err)
+		http.Error(w, "Failed to delete project", http.StatusInternalServerError)
+		return
+	}
+	h.redirect(w, r, "/admin/projects", http.StatusSeeOther)
+}
+
+// removeProject deletes a project with everything it holds: its search index
+// entries, its row (versions and grants cascade) and its directory. The web
+// UI and the management API both end here.
+func (h *Handler) removeProject(ctx context.Context, project *database.Project) error {
 	// Delete search index entries for all versions before deleting project
 	if h.searchIndex != nil {
 		versions, err := h.versions.ListByProject(ctx, project.ID)
 		if err == nil {
 			for _, v := range versions {
 				if err := h.searchIndex.DeleteVersion(project.ID, v.ID); err != nil {
-					h.logger.ErrorContext(ctx, "deleting version from search index", "error", err, "project", slug, "version", v.Tag)
+					h.logger.ErrorContext(ctx, "deleting version from search index", "error", err, "project", project.Slug, "version", v.Tag)
 				}
 			}
 		}
@@ -445,7 +458,7 @@ func (h *Handler) handleAdminDeleteProject(w http.ResponseWriter, r *http.Reques
 	// an upload is extracting into it would leave half a project on disk, and
 	// a leftover directory is exactly what this delete exists to prevent.
 	unlock := h.projectLocks.Lock(project.ID)
-	err = h.projects.Delete(ctx, project.ID)
+	err := h.projects.Delete(ctx, project.ID)
 	if err == nil {
 		// The row is gone, so the project is deleted as far as the user is
 		// concerned. A directory that resists removal is a disk leak worth
@@ -455,17 +468,12 @@ func (h *Handler) handleAdminDeleteProject(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	unlock()
-
 	if err != nil {
-		h.logger.ErrorContext(ctx, "deleting project", "error", err)
-		http.Error(w, "Failed to delete project", http.StatusInternalServerError)
-		return
+		return err
 	}
 
-	// Invalidate latest tags cache
 	h.invalidateLatestTagsCache()
-
-	h.redirect(w, r, "/admin/projects", http.StatusSeeOther)
+	return nil
 }
 
 // currentOrgID flattens the project's nullable org for the edit form, which
