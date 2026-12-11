@@ -1887,6 +1887,7 @@ func TestAdminCreateRobotAndGenerateToken(t *testing.T) {
 	// Generate token for the robot
 	form2 := url.Values{}
 	form2.Set("name", "deploy-token")
+	form2.Set("scope_upload", "1")
 	form2.Set("csrf_token", csrfTokenFor(t, app, cookies))
 
 	req2, _ := http.NewRequest("POST", app.server.URL+fmt.Sprintf("/admin/robots/%d/tokens", robot.ID), strings.NewReader(form2.Encode()))
@@ -3331,6 +3332,7 @@ func TestProjectCreateTokenAlwaysScopedToProject(t *testing.T) {
 	// Create token via project page
 	form := url.Values{}
 	form.Set("name", "my-ci-token")
+	form.Set("scope_upload", "1")
 
 	form.Set("csrf_token", csrfTokenFor(t, app, cookies))
 	req, _ := http.NewRequest("POST", app.server.URL+"/project/scoped-proj/tokens", strings.NewReader(form.Encode()))
@@ -3624,6 +3626,7 @@ func TestAdminCanCreateGlobalToken(t *testing.T) {
 	// Create token without project_id (global)
 	form := url.Values{}
 	form.Set("name", "global-token")
+	form.Set("scope_upload", "1")
 	// Note: no project_id field = global token
 
 	form.Set("csrf_token", csrfTokenFor(t, app, cookies))
@@ -3684,6 +3687,7 @@ func TestAdminCanCreateProjectScopedToken(t *testing.T) {
 	// Create token with project_id
 	form := url.Values{}
 	form.Set("name", "scoped-token")
+	form.Set("scope_upload", "1")
 	form.Set("project_id", fmt.Sprintf("%d", project.ID))
 
 	form.Set("csrf_token", csrfTokenFor(t, app, cookies))

@@ -32,9 +32,13 @@ func (h *Handler) handleAPIProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Filter based on access
+	// Filter based on access. A project-scoped token sees its project only.
+	scope := tokenProjectScope(ctx)
 	var filtered []database.Project
 	for _, p := range projects {
+		if scope != nil && p.ID != *scope {
+			continue
+		}
 		if h.canViewProject(ctx, user, &p) {
 			filtered = append(filtered, p)
 		}
@@ -56,6 +60,7 @@ func (h *Handler) handleAPIProjects(w http.ResponseWriter, r *http.Request) {
 			Slug:        p.Slug,
 			Name:        p.Name,
 			Description: p.Description,
+			Exposure:    p.Exposure,
 			Visibility:  p.Visibility,
 		})
 	}
@@ -74,7 +79,12 @@ func (h *Handler) handleAPIVersions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Hide project existence from callers who can't view it.
+	// Hide project existence from callers who can't view it, and from a
+	// token scoped to another project.
+	if scope := tokenProjectScope(ctx); scope != nil && *scope != project.ID {
+		h.jsonError(w, "Project not found", http.StatusNotFound)
+		return
+	}
 	if !h.canViewProject(ctx, user, project) {
 		h.jsonError(w, "Project not found", http.StatusNotFound)
 		return
@@ -163,6 +173,10 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 				h.jsonError(w, "Forbidden: this token may not create projects", http.StatusForbidden)
 				return
 			}
+			if !tokenAllows(token, scopeUpload) {
+				h.jsonError(w, "Forbidden: this token may not upload", http.StatusForbidden)
+				return
+			}
 			orgID, orgErr := h.autoCreateOrg(ctx, user)
 			switch {
 			case errors.Is(orgErr, errNoCreateRights):
@@ -184,9 +198,16 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 		}
 	} else {
 		// Project exists — use project-scoped auth
-		user = h.tokenAuth.AuthenticateRequestForProject(r, project.ID)
-		if user == nil {
+		var token *database.APIToken
+		user, token = h.tokenAuth.AuthenticateRequestWithToken(r)
+		if user == nil || (token.ProjectID != nil && *token.ProjectID != project.ID) {
 			h.jsonError(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		// Every token could upload until read-only ones existed (#156); now
+		// the scope is what says so.
+		if !tokenAllows(token, scopeUpload) {
+			h.jsonError(w, "Forbidden: this token may not upload", http.StatusForbidden)
 			return
 		}
 	}

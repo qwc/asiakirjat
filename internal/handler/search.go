@@ -40,6 +40,16 @@ func (h *Handler) handleAPISearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A project-scoped token searches its own project and nothing else.
+	if scope := tokenProjectScope(ctx); scope != nil {
+		project, err := h.projects.GetByID(ctx, *scope)
+		if err != nil || (projectSlug != "" && projectSlug != project.Slug) {
+			h.jsonResponse(w, &docs.SearchResults{Results: []docs.SearchResult{}, Total: 0})
+			return
+		}
+		projectSlug = project.Slug
+	}
+
 	sq := docs.SearchQuery{
 		Query:       q,
 		ProjectSlug: projectSlug,
