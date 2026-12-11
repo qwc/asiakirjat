@@ -166,6 +166,15 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+bp+"/api/project/{slug}/upload", h.handleAPIUpload)
 	mux.HandleFunc("POST "+bp+"/api/upload", h.handleAPIUploadGeneral)
 
+	// Management API (#198): configuration as code, e.g. with Terraform.
+	// Bearer tokens with the manage scope only; see withManageAuth.
+	mux.HandleFunc("GET "+bp+"/api/manage/orgs", h.withManageAuth(h.handleManageListOrgs))
+	mux.HandleFunc("POST "+bp+"/api/manage/orgs", h.withManageAuth(h.handleManageCreateOrg))
+	mux.HandleFunc("GET "+bp+"/api/manage/orgs/{id}", h.withManageAuth(h.handleManageGetOrg))
+	mux.HandleFunc("PUT "+bp+"/api/manage/orgs/{id}", h.withManageAuth(h.handleManageUpdateOrg))
+	mux.HandleFunc("DELETE "+bp+"/api/manage/orgs/{id}", h.withManageAuth(h.handleManageDeleteOrg))
+	mux.HandleFunc("DELETE "+bp+"/api/manage/orgs/{id}/managed", h.withManageAuth(h.handleManageReleaseOrg))
+
 	// Profile routes
 	mux.HandleFunc("GET "+bp+"/profile", h.withSession(h.requireAuth(h.handleProfilePage)))
 	mux.HandleFunc("POST "+bp+"/profile/password", h.withSession(h.requireAuth(h.requireCSRF(h.handleChangePassword))))
