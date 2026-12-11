@@ -205,6 +205,11 @@ func (h *Handler) handleAdminRevokeRobotAccess(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	if problem := h.revocableGrant(ctx, grantID, func(g *database.AccessGrant) bool { return g.UserID != nil }); problem != "" {
+		h.robotError(w, r, problem)
+		return
+	}
+
 	// Revoke reports whether a row actually went, so a click that matched
 	// nothing says so rather than redirecting as though it worked (#126).
 	removed, err := h.accessGrants.Revoke(ctx, grantID)
@@ -252,11 +257,7 @@ func (h *Handler) grantRobotScope(ctx context.Context, robotID int64, scope, rol
 		return "Choose an organization or a project to grant on."
 	}
 
-	if err := h.accessGrants.Grant(ctx, grant); err != nil {
-		h.logger.ErrorContext(ctx, "granting robot access", "robot_id", robotID, "error", err)
-		return "Could not grant that access."
-	}
-	return ""
+	return h.uiGrant(ctx, grant)
 }
 
 func (h *Handler) robotError(w http.ResponseWriter, r *http.Request, message string) {

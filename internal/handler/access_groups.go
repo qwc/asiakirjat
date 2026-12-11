@@ -96,6 +96,10 @@ func (h *Handler) handleAdminUpdateAccessGroup(w http.ResponseWriter, r *http.Re
 		http.Error(w, "Group not found", http.StatusNotFound)
 		return
 	}
+	if group.ManagedBy != nil {
+		h.accessGroupError(w, r, managedRefusal("access group", group.ManagedBy))
+		return
+	}
 
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
@@ -119,6 +123,10 @@ func (h *Handler) handleAdminDeleteAccessGroup(w http.ResponseWriter, r *http.Re
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "Invalid group", http.StatusBadRequest)
+		return
+	}
+	if group, err := h.accessGroups.GetByID(ctx, id); err == nil && group.ManagedBy != nil {
+		h.accessGroupError(w, r, managedRefusal("access group", group.ManagedBy))
 		return
 	}
 	if err := h.accessGroups.Delete(ctx, id); err != nil {
@@ -167,6 +175,10 @@ func (h *Handler) handleAdminDeleteAccessGroupMember(w http.ResponseWriter, r *h
 	memberID, err := strconv.ParseInt(r.PathValue("memberID"), 10, 64)
 	if err != nil {
 		http.Error(w, "Invalid member", http.StatusBadRequest)
+		return
+	}
+	if member, err := h.accessGroups.GetMember(ctx, memberID); err == nil && member.Source == database.GrantSourceAPI {
+		h.accessGroupError(w, r, apiMemberRefusal)
 		return
 	}
 	if err := h.accessGroups.RemoveMember(ctx, memberID); err != nil {
