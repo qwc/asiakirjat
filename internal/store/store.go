@@ -15,6 +15,7 @@ type ProjectStore interface {
 	Search(ctx context.Context, query string) ([]database.Project, error)
 	Update(ctx context.Context, project *database.Project) error
 	Delete(ctx context.Context, id int64) error
+	SetManagedBy(ctx context.Context, id int64, managedBy *string) error
 }
 
 type VersionStore interface {
@@ -135,6 +136,7 @@ type OrgStore interface {
 	Update(ctx context.Context, org *database.Org) error
 	Delete(ctx context.Context, id int64) error
 	CountProjects(ctx context.Context, id int64) (int, error)
+	SetManagedBy(ctx context.Context, id int64, managedBy *string) error
 }
 
 // AccessGroupStore manages access groups and their membership. Members carry
@@ -147,6 +149,7 @@ type AccessGroupStore interface {
 	Update(ctx context.Context, group *database.AccessGroup) error
 	Delete(ctx context.Context, id int64) error
 	CountGrants(ctx context.Context, id int64) (int, error)
+	SetManagedBy(ctx context.Context, id int64, managedBy *string) error
 
 	ListMembers(ctx context.Context, groupID int64) ([]database.AccessGroupMember, error)
 	ListMembersBySource(ctx context.Context, source string) ([]database.AccessGroupMember, error)

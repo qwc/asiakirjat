@@ -76,7 +76,7 @@ func (s *ProjectStore) Create(ctx context.Context, project *database.Project) er
 
 func (s *ProjectStore) GetBySlug(ctx context.Context, slug string) (*database.Project, error) {
 	var project database.Project
-	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, created_at, updated_at FROM projects WHERE slug = ?`
+	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, managed_by, created_at, updated_at FROM projects WHERE slug = ?`
 	if err := s.db.GetContext(ctx, &project, s.db.Rebind(query), slug); err != nil {
 		return nil, fmt.Errorf("getting project by slug: %w", err)
 	}
@@ -85,7 +85,7 @@ func (s *ProjectStore) GetBySlug(ctx context.Context, slug string) (*database.Pr
 
 func (s *ProjectStore) GetByID(ctx context.Context, id int64) (*database.Project, error) {
 	var project database.Project
-	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, created_at, updated_at FROM projects WHERE id = ?`
+	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, managed_by, created_at, updated_at FROM projects WHERE id = ?`
 	if err := s.db.GetContext(ctx, &project, s.db.Rebind(query), id); err != nil {
 		return nil, fmt.Errorf("getting project by id: %w", err)
 	}
@@ -94,7 +94,7 @@ func (s *ProjectStore) GetByID(ctx context.Context, id int64) (*database.Project
 
 func (s *ProjectStore) List(ctx context.Context) ([]database.Project, error) {
 	var projects []database.Project
-	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, created_at, updated_at FROM projects ORDER BY name`
+	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, managed_by, created_at, updated_at FROM projects ORDER BY name`
 	if err := s.db.SelectContext(ctx, &projects, query); err != nil {
 		return nil, fmt.Errorf("listing projects: %w", err)
 	}
@@ -103,7 +103,7 @@ func (s *ProjectStore) List(ctx context.Context) ([]database.Project, error) {
 
 func (s *ProjectStore) ListByVisibility(ctx context.Context, visibility string) ([]database.Project, error) {
 	var projects []database.Project
-	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, created_at, updated_at FROM projects WHERE visibility = ? ORDER BY name`
+	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, managed_by, created_at, updated_at FROM projects WHERE visibility = ? ORDER BY name`
 	if err := s.db.SelectContext(ctx, &projects, s.db.Rebind(query), visibility); err != nil {
 		return nil, fmt.Errorf("listing projects by visibility: %w", err)
 	}
@@ -112,7 +112,7 @@ func (s *ProjectStore) ListByVisibility(ctx context.Context, visibility string) 
 
 func (s *ProjectStore) Search(ctx context.Context, q string) ([]database.Project, error) {
 	var projects []database.Project
-	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, created_at, updated_at FROM projects WHERE name LIKE ? OR slug LIKE ? OR description LIKE ? ORDER BY name`
+	query := `SELECT id, slug, name, description, visibility, exposure, org_id, retention_days, version_keep_pattern, version_immutable_pattern, access_list_id, pinned_version, pin_permanent, created_by, managed_by, created_at, updated_at FROM projects WHERE name LIKE ? OR slug LIKE ? OR description LIKE ? ORDER BY name`
 	pattern := "%" + q + "%"
 	if err := s.db.SelectContext(ctx, &projects, s.db.Rebind(query), pattern, pattern, pattern); err != nil {
 		return nil, fmt.Errorf("searching projects: %w", err)
@@ -168,4 +168,15 @@ func (s *ProjectStore) defaultOrgID(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("looking up the default org: %w", err)
 	}
 	return id, nil
+}
+
+// SetManagedBy marks the project as managed from outside Asiakirjat (issue
+// #198), or hands it back with nil. Update leaves the column alone, so the
+// web UI cannot clear it by saving a form.
+func (s *ProjectStore) SetManagedBy(ctx context.Context, id int64, managedBy *string) error {
+	query := `UPDATE projects SET managed_by = ? WHERE id = ?`
+	if _, err := s.db.ExecContext(ctx, s.db.Rebind(query), managedBy, id); err != nil {
+		return fmt.Errorf("setting project managed_by: %w", err)
+	}
+	return nil
 }

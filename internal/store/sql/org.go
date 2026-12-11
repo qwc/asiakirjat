@@ -96,3 +96,14 @@ func (s *OrgStore) CountProjects(ctx context.Context, id int64) (int, error) {
 	}
 	return count, nil
 }
+
+// SetManagedBy marks the org as managed from outside Asiakirjat (issue
+// #198), or hands it back with nil. Update leaves the column alone, so the
+// web UI cannot clear it by saving a form.
+func (s *OrgStore) SetManagedBy(ctx context.Context, id int64, managedBy *string) error {
+	query := `UPDATE orgs SET managed_by = ? WHERE id = ?`
+	if _, err := s.db.ExecContext(ctx, s.db.Rebind(query), managedBy, id); err != nil {
+		return fmt.Errorf("setting org managed_by: %w", err)
+	}
+	return nil
+}

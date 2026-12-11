@@ -89,7 +89,12 @@ type Project struct {
 	// Exposure says how far the project reaches beyond its access grants.
 	// See Exposure* constants. It replaces Visibility, which is kept until
 	// nothing reads it.
-	Exposure  string    `db:"exposure"`
+	Exposure string `db:"exposure"`
+	// ManagedBy names what manages this row from outside Asiakirjat, e.g.
+	// "terraform" (issue #198). Nil means it is managed here. Only the
+	// management API sets it; the web UI shows it and keeps the row's
+	// settings read-only.
+	ManagedBy *string   `db:"managed_by"`
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
 }
@@ -318,18 +323,28 @@ type Org struct {
 	// RetentionDays and VersionKeepPattern are the defaults for the org's
 	// projects (issue #160): a project's own value wins, then these, then the
 	// config. Nil inherits; RetentionDays 0 means keep everything.
-	RetentionDays      *int      `db:"retention_days"`
-	VersionKeepPattern *string   `db:"version_keep_pattern"`
-	CreatedAt          time.Time `db:"created_at"`
+	RetentionDays      *int    `db:"retention_days"`
+	VersionKeepPattern *string `db:"version_keep_pattern"`
+	// ManagedBy names what manages this row from outside Asiakirjat, e.g.
+	// "terraform" (issue #198). Nil means it is managed here. Only the
+	// management API sets it; the web UI shows it and keeps the row's
+	// settings read-only.
+	ManagedBy *string   `db:"managed_by"`
+	CreatedAt time.Time `db:"created_at"`
 }
 
 // AccessGroup is a named set of subjects — users, LDAP groups, OAuth2 groups,
 // in any combination. It confers nothing by itself; an AccessGrant does that.
 type AccessGroup struct {
-	ID          int64     `db:"id"`
-	Name        string    `db:"name"`
-	Description string    `db:"description"`
-	CreatedAt   time.Time `db:"created_at"`
+	ID          int64  `db:"id"`
+	Name        string `db:"name"`
+	Description string `db:"description"`
+	// ManagedBy names what manages this row from outside Asiakirjat, e.g.
+	// "terraform" (issue #198). Nil means it is managed here. Only the
+	// management API sets it; the web UI shows it and keeps the row's
+	// settings read-only.
+	ManagedBy *string   `db:"managed_by"`
+	CreatedAt time.Time `db:"created_at"`
 }
 
 // AccessGroupMember names one subject in a group. Carries no role: see the
