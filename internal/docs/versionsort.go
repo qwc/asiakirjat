@@ -43,41 +43,51 @@ func IsSemver(tag string) bool {
 // SortVersionTags sorts version tags in descending semver order.
 // Tags that match semver come first; non-semver tags are sorted lexicographically at the end.
 func SortVersionTags(tags []string) {
-	sort.Slice(tags, func(i, j int) bool {
-		aIsSemver := semverRe.MatchString(tags[i])
-		bIsSemver := semverRe.MatchString(tags[j])
+	sort.Slice(tags, func(i, j int) bool { return versionNewer(tags[i], tags[j]) })
+}
 
-		// Semver tags come before non-semver tags
-		if aIsSemver && !bIsSemver {
-			return true
-		}
-		if !aIsSemver && bIsSemver {
-			return false
-		}
-		// Both non-semver: sort lexicographically descending
-		if !aIsSemver && !bIsSemver {
-			return tags[i] > tags[j]
-		}
+// SemverNewer reports whether tag a is a semver version above b. A tag that
+// is not semver (a branch build such as "main") is never above anything; any
+// semver tag is above one that is not. A release is above its prereleases.
+func SemverNewer(a, b string) bool {
+	return semverRe.MatchString(a) && versionNewer(a, b)
+}
 
-		a := parseSemver(tags[i])
-		b := parseSemver(tags[j])
+// versionNewer is the order SortVersionTags sorts by, newest first.
+func versionNewer(x, y string) bool {
+	aIsSemver := semverRe.MatchString(x)
+	bIsSemver := semverRe.MatchString(y)
 
-		if a.Major != b.Major {
-			return a.Major > b.Major
-		}
-		if a.Minor != b.Minor {
-			return a.Minor > b.Minor
-		}
-		if a.Patch != b.Patch {
-			return a.Patch > b.Patch
-		}
-		// No prerelease > has prerelease (release is "greater")
-		if a.Prerelease == "" && b.Prerelease != "" {
-			return true
-		}
-		if a.Prerelease != "" && b.Prerelease == "" {
-			return false
-		}
-		return a.Prerelease > b.Prerelease
-	})
+	// Semver tags come before non-semver tags
+	if aIsSemver && !bIsSemver {
+		return true
+	}
+	if !aIsSemver && bIsSemver {
+		return false
+	}
+	// Both non-semver: sort lexicographically descending
+	if !aIsSemver && !bIsSemver {
+		return x > y
+	}
+
+	a := parseSemver(x)
+	b := parseSemver(y)
+
+	if a.Major != b.Major {
+		return a.Major > b.Major
+	}
+	if a.Minor != b.Minor {
+		return a.Minor > b.Minor
+	}
+	if a.Patch != b.Patch {
+		return a.Patch > b.Patch
+	}
+	// No prerelease > has prerelease (release is "greater")
+	if a.Prerelease == "" && b.Prerelease != "" {
+		return true
+	}
+	if a.Prerelease != "" && b.Prerelease == "" {
+		return false
+	}
+	return a.Prerelease > b.Prerelease
 }

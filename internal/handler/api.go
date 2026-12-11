@@ -235,6 +235,12 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	latest, ok := parseLatestOption(r.FormValue("latest"))
+	if !ok {
+		h.jsonError(w, "Invalid latest: use true (until a higher version is uploaded) or permanent", http.StatusBadRequest)
+		return
+	}
+
 	file, header, err := r.FormFile("archive")
 	if err != nil {
 		h.jsonError(w, "File is required", http.StatusBadRequest)
@@ -252,16 +258,21 @@ func (h *Handler) handleAPIUploadWithSlug(w http.ResponseWriter, r *http.Request
 		size:       header.Size,
 		file:       file,
 		isPDF:      isPDF,
+		latest:     latest,
 	}); derr != nil {
 		h.jsonUserError(w, r, derr.status, derr.message, derr.err, "project", slug, "version", versionTag)
 		return
 	}
 
-	h.jsonResponse(w, map[string]string{
+	resp := map[string]string{
 		"status":  "ok",
 		"version": versionTag,
 		"project": slug,
-	})
+	}
+	if latest != "" {
+		resp["latest"] = latest
+	}
+	h.jsonResponse(w, resp)
 }
 
 func (h *Handler) handleAPICreateProject(w http.ResponseWriter, r *http.Request) {
