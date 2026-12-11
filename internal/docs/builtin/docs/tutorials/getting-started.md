@@ -29,6 +29,12 @@ cd asiakirjat
 docker build -t asiakirjat .
 ```
 
+Or pull a released image instead of building one. Each release tag is published for `linux/amd64` and `linux/arm64` under the same name, so Docker picks the matching one:
+
+```bash
+docker pull git.mmo.to/qwc-open/asiakirjat:latest
+```
+
 ## Configuration
 
 1. Copy the example configuration:
@@ -108,7 +114,7 @@ This configuration:
 - **Persists** the database and uploaded documentation in a named `data` volume, so data survives container restarts and upgrades
 - **Restarts** automatically unless explicitly stopped
 
-If you already have a pre-built image (e.g. from a registry), replace `build: .` with `image: asiakirjat:latest`.
+To use a released image instead of building one, replace `build: .` with `image: git.mmo.to/qwc-open/asiakirjat:<version>` (amd64 and arm64).
 
 Start the service:
 
