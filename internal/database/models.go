@@ -295,16 +295,18 @@ func GrantRoleRank(role string) int {
 
 // Grant sources. 'config' rows are owned by config.yaml and are replaced on
 // every startup sync; 'manual' rows are owned by whoever made them in the UI
-// and are never touched by the sync.
+// and are never touched by the sync; 'api' rows are owned by the management
+// API (issue #198), which reconciles them the way the sync does its own.
 const (
 	GrantSourceManual = "manual"
 	GrantSourceConfig = "config"
+	GrantSourceAPI    = "api"
 )
 
 // ValidGrantSource reports whether s is a source the application records on
 // access_grants rows.
 func ValidGrantSource(s string) bool {
-	return s == GrantSourceManual || s == GrantSourceConfig
+	return s == GrantSourceManual || s == GrantSourceConfig || s == GrantSourceAPI
 }
 
 // DefaultOrgSlug names the organization migration 016 creates to hold every
@@ -354,8 +356,9 @@ type AccessGroupMember struct {
 	GroupID           int64  `db:"group_id"`
 	SubjectType       string `db:"subject_type"` // See SubjectType* constants
 	SubjectIdentifier string `db:"subject_identifier"`
-	// Source is GrantSourceManual or GrantSourceConfig: who owns this row.
-	// config.yaml reconciles its own rows on startup and leaves the rest alone.
+	// Source is GrantSourceManual, GrantSourceConfig or GrantSourceAPI: who
+	// owns this row. config.yaml and the management API each reconcile their
+	// own rows and leave the rest alone.
 	Source string `db:"source"`
 }
 

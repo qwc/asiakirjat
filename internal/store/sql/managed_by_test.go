@@ -69,3 +69,34 @@ func TestManagedBySurvivesUpdate(t *testing.T) {
 		t.Errorf("project managed_by = %q after release, want nil", *p.ManagedBy)
 	}
 }
+
+// The management API owns its member rows by source, the way config.yaml
+// does, so handing a row between owners has to actually move it.
+func TestSetMemberSource(t *testing.T) {
+	f := newGrantFixture(t)
+	ctx := context.Background()
+
+	group := &database.AccessGroup{Name: "writers"}
+	if err := f.groups.Create(ctx, group); err != nil {
+		t.Fatal(err)
+	}
+	m := &database.AccessGroupMember{GroupID: group.ID, SubjectType: database.SubjectTypeUser, SubjectIdentifier: "alice"}
+	if err := f.groups.AddMember(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := f.groups.SetMemberSource(ctx, m.ID, database.GrantSourceAPI); err != nil {
+		t.Fatal(err)
+	}
+	owned, err := f.groups.ListMembersBySource(ctx, database.GrantSourceAPI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(owned) != 1 || owned[0].ID != m.ID {
+		t.Fatalf("api-owned members = %+v, want the one adopted row", owned)
+	}
+
+	if err := f.groups.SetMemberSource(ctx, m.ID, "terraform"); err == nil {
+		t.Error("an unknown source was accepted")
+	}
+}
