@@ -79,6 +79,11 @@ type AuthConfig struct {
 	Session      SessionConfig      `yaml:"session"`
 	LDAP         LDAPConfig         `yaml:"ldap"`
 	OAuth2       OAuth2Config       `yaml:"oauth2"`
+	// ManagementToken, when set, is made a valid management API token at
+	// startup, so a tool such as Terraform can administer an instance nobody
+	// has signed in to (#198). Changing it rotates the token; clearing it
+	// revokes it. Belongs in a Secret, not in config.yaml.
+	ManagementToken string `yaml:"management_token" env:"ASIAKIRJAT_MANAGEMENT_TOKEN"`
 }
 
 type InitialAdminConfig struct {

@@ -228,6 +228,17 @@ func main() {
 	// Create initial admin user if no users exist
 	ensureInitialAdmin(logger, userStore, cfg)
 
+	// Make the management token from the environment valid, or revoke the
+	// one an earlier start made if it is no longer set.
+	switch result, err := auth.EnsureManagementToken(context.Background(), userStore, tokenStore, cfg.Auth.ManagementToken); {
+	case err != nil:
+		logger.Error("setting up the management token", "error", err,
+			"hint", "fix or unset auth.management_token (ASIAKIRJAT_MANAGEMENT_TOKEN) and restart")
+		os.Exit(1)
+	case result != auth.ManagementTokenNone && result != auth.ManagementTokenUnchanged:
+		logger.Info("management token "+string(result), "user", auth.ManagementRobot)
+	}
+
 	// Initialize templates
 	templates.SetVersion(version)
 	templates.SetBasePath(cfg.Server.BasePath)
