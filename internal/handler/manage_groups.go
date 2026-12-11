@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 
 	"github.com/qwc/asiakirjat/internal/database"
@@ -141,4 +142,198 @@ func (h *Handler) syncGroupMembers(ctx context.Context, groupID int64, want []me
 		}
 	}
 	return "", nil
+}
+
+func (h *Handler) handleManageListGroups(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	groups, err := h.accessGroups.List(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "listing access groups", "error", err)
+		h.jsonError(w, "Failed to list access groups", http.StatusInternalServerError)
+		return
+	}
+	out := make([]manageGroup, 0, len(groups))
+	for i := range groups {
+		if name := r.URL.Query().Get("name"); name != "" && groups[i].Name != name {
+			continue
+		}
+		g, err := h.groupToManage(ctx, &groups[i])
+		if err != nil {
+			h.logger.ErrorContext(ctx, "reading access group", "group_id", groups[i].ID, "error", err)
+			h.jsonError(w, "Failed to list access groups", http.StatusInternalServerError)
+			return
+		}
+		out = append(out, g)
+	}
+	writeManageJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) handleManageGetGroup(w http.ResponseWriter, r *http.Request) {
+	group, ok := h.manageGroupFromPath(w, r)
+	if ok {
+		h.writeManageGroup(w, r, http.StatusOK, group)
+	}
+}
+
+func (h *Handler) handleManageCreateGroup(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req manageGroupRequest
+	if err := decodeManageJSON(r, &req); err != nil {
+		h.jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	name, members, managedBy, problem := req.validate()
+	if problem != "" {
+		h.jsonError(w, problem, http.StatusBadRequest)
+		return
+	}
+	if existing, err := h.accessGroups.GetByName(ctx, name); err == nil && existing != nil {
+		h.jsonError(w, "an access group with that name already exists; import it instead", http.StatusConflict)
+		return
+	}
+	group := &database.AccessGroup{Name: name, Description: strings.TrimSpace(req.Description)}
+	if err := h.accessGroups.Create(ctx, group); err != nil {
+		h.logger.ErrorContext(ctx, "creating access group via management API", "error", err)
+		h.jsonError(w, "Failed to create access group", http.StatusInternalServerError)
+		return
+	}
+	if !h.applyGroupMembers(w, r, group, members, &managedBy) {
+		return
+	}
+	h.writeManageGroup(w, r, http.StatusCreated, group)
+}
+
+func (h *Handler) handleManageUpdateGroup(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	group, ok := h.manageGroupFromPath(w, r)
+	if !ok {
+		return
+	}
+	var req manageGroupRequest
+	if err := decodeManageJSON(r, &req); err != nil {
+		h.jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	name, members, managedBy, problem := req.validate()
+	if problem != "" {
+		h.jsonError(w, problem, http.StatusBadRequest)
+		return
+	}
+	if existing, err := h.accessGroups.GetByName(ctx, name); err == nil && existing != nil && existing.ID != group.ID {
+		h.jsonError(w, "another access group already has that name", http.StatusConflict)
+		return
+	}
+	group.Name = name
+	group.Description = strings.TrimSpace(req.Description)
+	if err := h.accessGroups.Update(ctx, group); err != nil {
+		h.logger.ErrorContext(ctx, "updating access group via management API", "group_id", group.ID, "error", err)
+		h.jsonError(w, "Failed to update access group", http.StatusInternalServerError)
+		return
+	}
+	if !h.applyGroupMembers(w, r, group, members, &managedBy) {
+		return
+	}
+	h.writeManageGroup(w, r, http.StatusOK, group)
+}
+
+// handleManageDeleteGroup removes a group. Its grants go with it, so a group
+// that still grants access needs ?force=true: the grants may not be
+// Terraform's, and revoking someone else's access should not be a side effect.
+func (h *Handler) handleManageDeleteGroup(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	group, ok := h.manageGroupFromPath(w, r)
+	if !ok {
+		return
+	}
+	count, err := h.accessGroups.CountGrants(ctx, group.ID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "counting grants for access group", "group_id", group.ID, "error", err)
+		h.jsonError(w, "Failed to delete access group", http.StatusInternalServerError)
+		return
+	}
+	if count > 0 && r.URL.Query().Get("force") != "true" {
+		h.jsonError(w, "the access group still grants access; remove its grants first or pass force=true", http.StatusConflict)
+		return
+	}
+	if err := h.accessGroups.Delete(ctx, group.ID); err != nil {
+		h.logger.ErrorContext(ctx, "deleting access group via management API", "group_id", group.ID, "error", err)
+		h.jsonError(w, "Failed to delete access group", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleManageReleaseGroup hands a group back to the web UI, members included:
+// rows left with source "api" would belong to nothing that maintains them.
+func (h *Handler) handleManageReleaseGroup(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	group, ok := h.manageGroupFromPath(w, r)
+	if !ok {
+		return
+	}
+	members, err := h.accessGroups.ListMembers(ctx, group.ID)
+	if err == nil {
+		for _, m := range members {
+			if m.Source != database.GrantSourceAPI {
+				continue
+			}
+			if err = h.accessGroups.SetMemberSource(ctx, m.ID, database.GrantSourceManual); err != nil {
+				break
+			}
+		}
+	}
+	if err == nil {
+		err = h.accessGroups.SetManagedBy(ctx, group.ID, nil)
+	}
+	if err != nil {
+		h.logger.ErrorContext(ctx, "releasing access group", "group_id", group.ID, "error", err)
+		h.jsonError(w, "Failed to release access group", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// applyGroupMembers reconciles the members and records the flag, writing the
+// error response itself when it fails.
+func (h *Handler) applyGroupMembers(w http.ResponseWriter, r *http.Request, group *database.AccessGroup, members []memberKey, managedBy *string) bool {
+	ctx := r.Context()
+	who, err := h.syncGroupMembers(ctx, group.ID, members)
+	if errors.Is(err, errMemberOwnedByConfig) {
+		h.jsonError(w, "member "+who+" is declared in config.yaml; remove it there first", http.StatusConflict)
+		return false
+	}
+	if err == nil {
+		err = h.accessGroups.SetManagedBy(ctx, group.ID, managedBy)
+	}
+	if err != nil {
+		h.logger.ErrorContext(ctx, "writing access group via management API", "group_id", group.ID, "error", err)
+		h.jsonError(w, "Failed to write access group members", http.StatusInternalServerError)
+		return false
+	}
+	group.ManagedBy = managedBy
+	return true
+}
+
+func (h *Handler) writeManageGroup(w http.ResponseWriter, r *http.Request, code int, group *database.AccessGroup) {
+	out, err := h.groupToManage(r.Context(), group)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "reading access group", "group_id", group.ID, "error", err)
+		h.jsonError(w, "Failed to read access group", http.StatusInternalServerError)
+		return
+	}
+	writeManageJSON(w, code, out)
+}
+
+func (h *Handler) manageGroupFromPath(w http.ResponseWriter, r *http.Request) (*database.AccessGroup, bool) {
+	id, ok := pathID(r)
+	if !ok {
+		h.jsonError(w, "invalid access group id", http.StatusBadRequest)
+		return nil, false
+	}
+	group, err := h.accessGroups.GetByID(r.Context(), id)
+	if err != nil || group == nil {
+		h.jsonError(w, "access group not found", http.StatusNotFound)
+		return nil, false
+	}
+	return group, true
 }

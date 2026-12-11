@@ -180,6 +180,12 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+bp+"/api/manage/projects/{id}", h.withManageAuth(h.handleManageUpdateProject))
 	mux.HandleFunc("DELETE "+bp+"/api/manage/projects/{id}", h.withManageAuth(h.handleManageDeleteProject))
 	mux.HandleFunc("DELETE "+bp+"/api/manage/projects/{id}/managed", h.withManageAuth(h.handleManageReleaseProject))
+	mux.HandleFunc("GET "+bp+"/api/manage/groups", h.withManageAuth(h.handleManageListGroups))
+	mux.HandleFunc("POST "+bp+"/api/manage/groups", h.withManageAuth(h.handleManageCreateGroup))
+	mux.HandleFunc("GET "+bp+"/api/manage/groups/{id}", h.withManageAuth(h.handleManageGetGroup))
+	mux.HandleFunc("PUT "+bp+"/api/manage/groups/{id}", h.withManageAuth(h.handleManageUpdateGroup))
+	mux.HandleFunc("DELETE "+bp+"/api/manage/groups/{id}", h.withManageAuth(h.handleManageDeleteGroup))
+	mux.HandleFunc("DELETE "+bp+"/api/manage/groups/{id}/managed", h.withManageAuth(h.handleManageReleaseGroup))
 
 	// Profile routes
 	mux.HandleFunc("GET "+bp+"/profile", h.withSession(h.requireAuth(h.handleProfilePage)))
