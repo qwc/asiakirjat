@@ -46,7 +46,7 @@ When generating a token you can:
 Anyone who may upload to a project can issue a token for it:
 
 1. Navigate to the project page (`/project/{slug}`)
-2. Click **Manage Tokens** (or go to `/project/{slug}/tokens`)
+2. Click **API Tokens** next to **Upload Version** (or go to `/project/{slug}/tokens`)
 3. Name the token, and name the robot it speaks for — the suggestion is `{slug}-bot`, and typing an existing robot's name gives that robot another credential
 4. Tick what it may do: **Read** (list versions, search this project), **Upload**, or both
 5. Copy the token immediately (it is shown only once)
