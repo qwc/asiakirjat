@@ -410,7 +410,7 @@ func (h *Handler) handleProjectCreateToken(w http.ResponseWriter, r *http.Reques
 		h.renderProjectTokens(w, r, project, "", &Flash{Type: "error", Message: problem})
 		return
 	}
-	scopes, problem := scopesFromForm(r.FormValue("scope_read"), r.FormValue("scope_upload"), "", false)
+	scopes, problem := scopesFromForm(r, false, false)
 	if problem != "" {
 		h.renderProjectTokens(w, r, project, "", &Flash{Type: "error", Message: problem})
 		return

@@ -634,6 +634,20 @@ body {
     letter-spacing: 0.03em;
 }
 
+/* The same chip for facts about an object rather than a version: who
+   manages it (#198), or that a robot is an instance administrator. */
+.info-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background: #475569;
+    color: #fff;
+    vertical-align: middle;
+}
+
 /* A file type, not a verdict: grey. */
 .version-badge-pdf {
     background: #6b7280;

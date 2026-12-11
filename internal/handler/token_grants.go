@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -9,32 +10,44 @@ import (
 )
 
 // A token's scopes say what it may do, as opposed to where: the project_id
-// says where. Three things are worth separating: reading what is there
-// (#156), pushing documentation, and bringing new projects into existence.
+// says where. Four things are worth separating: reading what is there
+// (#156), pushing documentation, bringing new projects into existence, and
+// administering the instance through the management API (#198).
 const (
 	scopeRead   = "read"
 	scopeUpload = "upload"
 	scopeCreate = "create"
+	scopeManage = "manage"
 )
 
 // scopesFromForm reads the scope checkboxes of a token form. A token that may
 // do nothing is a token nobody would issue, so at least one is required.
+//
 // allowCreate is false for project-scoped tokens: they cannot create projects
 // whatever the form says, so the row states that rather than implying
-// otherwise.
-func scopesFromForm(read, upload, create string, allowCreate bool) (string, string) {
+// otherwise. allowManage is true only for a global token of a robot that is an
+// instance administrator; asking for manage anywhere else is refused out loud
+// rather than dropped, since a token that silently lacks it would only fail
+// later, in someone's terraform plan.
+func scopesFromForm(r *http.Request, allowCreate, allowManage bool) (string, string) {
 	var scopes []string
-	if checked(read) {
+	if checked(r.FormValue("scope_read")) {
 		scopes = append(scopes, scopeRead)
 	}
-	if checked(upload) {
+	if checked(r.FormValue("scope_upload")) {
 		scopes = append(scopes, scopeUpload)
 	}
-	if allowCreate && checked(create) {
+	if allowCreate && checked(r.FormValue("may_create")) {
 		scopes = append(scopes, scopeCreate)
 	}
+	if checked(r.FormValue("scope_manage")) {
+		if !allowManage {
+			return "", "Only a token for the whole instance, issued to a robot that is an instance administrator, may manage."
+		}
+		scopes = append(scopes, scopeManage)
+	}
 	if len(scopes) == 0 {
-		return "", "A token needs at least one scope: read, upload or create."
+		return "", "A token needs at least one scope: read, upload, create or manage."
 	}
 	return strings.Join(scopes, ","), ""
 }
@@ -46,7 +59,7 @@ func checked(v string) bool {
 // tokenScopeList is a token's scopes for display.
 func tokenScopeList(token *database.APIToken) []string {
 	var out []string
-	for _, s := range []string{scopeRead, scopeUpload, scopeCreate} {
+	for _, s := range []string{scopeRead, scopeUpload, scopeCreate, scopeManage} {
 		if tokenAllows(token, s) {
 			out = append(out, s)
 		}

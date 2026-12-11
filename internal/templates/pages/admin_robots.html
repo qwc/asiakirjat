@@ -54,6 +54,9 @@
                         <option value="admin">Admin — can manage</option>
                     </select>
                 </div>
+                <div class="form-group form-group-check">
+                    <label title="For the management API: tools such as Terraform that manage organizations, projects and access"><input type="checkbox" name="instance_admin" value="1"> Instance administrator</label>
+                </div>
                 <button type="submit" class="btn btn-primary">Create</button>
             </div>
         </form>
@@ -63,10 +66,12 @@
     <details class="access-card" data-filter-text="{{lower .User.Username}}">
         <summary class="access-card-summary">
             <h2 class="access-card-name">{{.User.Username}}</h2>
+            {{if eq .User.Role "admin"}}<span class="info-badge">instance admin</span>{{end}}
             <span class="access-card-count">{{len .Tokens}} token{{if ne (len .Tokens) 1}}s{{end}}</span>
             <span class="access-card-edit"><span class="access-card-edit-open">Edit</span><span class="access-card-edit-close">Close</span></span>
             <span class="access-card-desc">
-                {{if .Grants}}Can reach{{range .Grants}} {{.Scope}} {{.Name}} as {{.Role}};{{end}}
+                {{if eq .User.Role "admin"}}Instance administrator: reaches everything, and may use the management API with a manage token.
+                {{else if .Grants}}Can reach{{range .Grants}} {{.Scope}} {{.Name}} as {{.Role}};{{end}}
                 {{else}}No grants yet — this robot cannot upload anywhere.{{end}}
             </span>
         </summary>
@@ -174,6 +179,7 @@
                         <label><input type="checkbox" name="scope_read" value="1"> Read</label>
                         <label><input type="checkbox" name="scope_upload" value="1" checked> Upload</label>
                         <label><input type="checkbox" name="may_create" value="1"> Create projects</label>
+                        {{if eq $robot.User.Role "admin"}}<label title="Management API; only for a token not limited to one project"><input type="checkbox" name="scope_manage" value="1"> Manage</label>{{end}}
                     </div>
                     <button type="submit" class="btn btn-secondary">Generate Token</button>
                 </div>
