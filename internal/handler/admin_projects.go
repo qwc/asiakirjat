@@ -205,15 +205,21 @@ func (h *Handler) handleAdminEditProject(w http.ResponseWriter, r *http.Request)
 		createdByName = userMap[*project.CreatedBy]
 	}
 
-	// Build retention display info
-	globalDefault := h.config.Retention.NonSemverDays
+	// Build retention display info: what an empty field falls back to, and
+	// whose default that is (#160).
 	retentionDisplay := ""
 	if project.RetentionDays != nil {
 		retentionDisplay = strconv.Itoa(*project.RetentionDays)
 	}
-	globalRetentionLabel := "unlimited"
-	if globalDefault > 0 {
-		globalRetentionLabel = strconv.Itoa(globalDefault) + " days"
+	inheritedDays, daysSource := h.inheritedRetentionDays(ctx, project)
+	inheritedRetention := sourceLabel(daysSource) + ": unlimited"
+	if inheritedDays > 0 {
+		inheritedRetention = sourceLabel(daysSource) + ": " + strconv.Itoa(inheritedDays) + " days"
+	}
+	inheritedPattern, patternSource := h.inheritedKeepPattern(ctx, project)
+	inheritedKeep := sourceLabel(patternSource) + ": semver-looking tags"
+	if inheritedPattern != "" {
+		inheritedKeep = sourceLabel(patternSource) + ": " + inheritedPattern
 	}
 
 	grants, err := h.accessGrants.ListByProject(ctx, project.ID)
@@ -242,8 +248,17 @@ func (h *Handler) handleAdminEditProject(w http.ResponseWriter, r *http.Request)
 		"VersionKeepPattern":     keepPatternDisplay(project),
 		"ImmutablePattern":       immutablePatternDisplay(project),
 		"GlobalImmutablePattern": h.config.Projects.ImmutablePattern,
-		"GlobalRetentionDefault": globalRetentionLabel,
+		"InheritedRetention":     inheritedRetention,
+		"InheritedKeepPattern":   inheritedKeep,
 	})
+}
+
+// sourceLabel names where an inherited retention default comes from.
+func sourceLabel(source string) string {
+	if source == "org" {
+		return "Organization default"
+	}
+	return "Instance default"
 }
 
 func (h *Handler) handleAdminUpdateProject(w http.ResponseWriter, r *http.Request) {

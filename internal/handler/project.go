@@ -84,7 +84,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	docs.SortVersionTags(tags)
 
-	expiries := h.versionExpiries(project, versions)
+	expiries := h.versionExpiries(ctx, project, versions)
 
 	var versionViews []versionViewData
 	bp := h.config.Server.BasePath
@@ -107,7 +107,7 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 	// One rule for "latest", shared with the frontpage, search and the
 	// /latest/ permalink: the badge has to name the version those resolve to,
 	// or the page contradicts the link it prints two lines above the list.
-	effectiveLatest := h.projectLatestVersionTag(project, versions)
+	effectiveLatest := h.projectLatestVersionTag(ctx, project, versions)
 
 	// Build base URL for API examples
 	scheme := "http"
@@ -130,8 +130,8 @@ func (h *Handler) handleProjectDetail(w http.ResponseWriter, r *http.Request) {
 
 	// The rule behind the expiry badges, stated once above the list. Zero days
 	// means retention is off, and the template then says nothing.
-	if days := h.effectiveRetentionDays(project); days > 0 {
-		pattern, _ := h.effectiveKeepPattern(project)
+	if days := h.effectiveRetentionDays(ctx, project); days > 0 {
+		pattern, _ := h.effectiveKeepPattern(ctx, project)
 		data["RetentionDays"] = days
 		data["RetentionPattern"] = pattern
 	}

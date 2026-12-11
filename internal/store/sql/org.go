@@ -60,8 +60,9 @@ func (s *OrgStore) Create(ctx context.Context, org *database.Org) error {
 }
 
 func (s *OrgStore) Update(ctx context.Context, org *database.Org) error {
-	query := `UPDATE orgs SET slug = ?, name = ?, description = ? WHERE id = ?`
-	if _, err := s.db.ExecContext(ctx, s.db.Rebind(query), org.Slug, org.Name, org.Description, org.ID); err != nil {
+	query := `UPDATE orgs SET slug = ?, name = ?, description = ?, retention_days = ?, version_keep_pattern = ? WHERE id = ?`
+	if _, err := s.db.ExecContext(ctx, s.db.Rebind(query), org.Slug, org.Name, org.Description,
+		org.RetentionDays, org.VersionKeepPattern, org.ID); err != nil {
 		return fmt.Errorf("updating org: %w", err)
 	}
 	return nil
