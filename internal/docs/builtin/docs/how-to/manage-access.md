@@ -49,6 +49,8 @@ Every project belongs to exactly one organization. A role granted on an organiza
 
 Use it for the access that would otherwise be repeated: a group that should read everything a team owns is one org-level grant, not one grant per project.
 
+An organization can also carry **retention defaults** for its projects: a keep pattern and a retention period, which a project uses unless it sets its own. See [Version Retention](version-retention.md).
+
 Organizations never appear in URLs. A project's address is `/project/{slug}/` whatever organization it belongs to, so moving a project between organizations breaks no links, and an organization's slug can never collide with a project's.
 
 Installations that predate organizations have all their projects in one called **No Org**. It is an ordinary organization: rename it, grant on it, or move projects out of it.

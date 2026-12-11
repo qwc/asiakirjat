@@ -2,16 +2,32 @@
 
 Uploading a build per branch or per CI run adds up. Retention deletes the versions a project has stopped caring about, while keeping the ones it hasn't.
 
-Two settings on **Admin > Projects > Edit** decide this together:
+Two settings on **Admin > Projects > Edit** decide this together. An organization can set defaults for both (see below):
 
 | Field | Meaning |
 |---|---|
 | **Versions to Keep (regex)** | Versions whose tag matches are kept indefinitely |
 | **Retention for Other Versions (days)** | Everything else is deleted once older than this |
 
-## The Default
+## Defaults: Project, Organization, Instance
 
-Leave the pattern empty and the project follows the instance-wide default from
+Each of the two settings is decided on its own, in this order:
+
+1. the project's own value, if it has one;
+2. otherwise its **organization's** default, set on **Admin > Organizations**
+   under the organization's **Edit**;
+3. otherwise the instance default from `config.yaml`.
+
+An organization's defaults are a convenient way to give a whole team the same
+rules: set them once, and every project in it follows unless it says otherwise.
+Moving a project to another organization moves it to that organization's
+defaults. The project edit page shows, in each empty field, what it inherits
+and from where.
+
+## The Instance Default
+
+Leave the pattern empty on both the project and its organization and the
+project follows the instance-wide default from
 `retention.keep_pattern` in `config.yaml`, which keeps **release numbers with an
 optional `v` prefix**: `v1.2.3` and `2.0.0` stay indefinitely, while release
 candidates (`v1.2.3-rc1`), dated builds (`2026-01-01`) and branch names (`main`)
@@ -20,7 +36,7 @@ expire once they pass the retention period.
 If your projects tag releases as `v1.2` or `v2`, widen the instance default to
 `^v?\d+(\.\d+)*$`, or give those projects their own pattern.
 
-Leave the retention days empty and the project follows `retention.nonsemver_days`.
+Leave the retention days empty on both and the project follows `retention.nonsemver_days`.
 Set it to `0` — the shipped default — for unlimited: nothing is ever deleted
 automatically, whatever the pattern says.
 
