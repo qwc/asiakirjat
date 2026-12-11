@@ -11,3 +11,10 @@ CLAUDE.local.md
 node_modules/
 AUDIT.md
 .demo-password
+
+# Terraform / OpenTofu working state
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars

@@ -23,6 +23,28 @@ jobs:
       - name: Frontend overlay tests
         run: npm ci && npm test
 
+  terraform:
+    runs-on: docker
+    container:
+      image: alpine:3.21
+    steps:
+      - name: Install deps
+        run: apk add --no-cache git nodejs curl
+
+      - uses: actions/checkout@v4
+
+      - name: Format and validate deploy/terraform
+        run: |
+          set -eu
+          V=1.13.11
+          curl -sSfL -o /tmp/tofu.tgz \
+            "https://github.com/opentofu/opentofu/releases/download/v${V}/tofu_${V}_linux_amd64.tar.gz"
+          tar -xzf /tmp/tofu.tgz -C /usr/local/bin tofu
+          tofu fmt -recursive -check -diff deploy/terraform
+          cd deploy/terraform/examples/basic
+          tofu init -backend=false -input=false
+          tofu validate
+
   build:
     runs-on: docker
     container:
