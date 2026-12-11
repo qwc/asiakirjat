@@ -75,6 +75,6 @@ collecting it would leave readers on a different one.
 
 This covers a **temporary** pin too, for as long as it is held. The pin is the
 point: a temporary pin that gets deleted out from under its readers is a pin
-that did nothing. The protection ends with the pin — the next upload clears a
-temporary pin before retention runs, so a version already past its window goes
-on that same pass. See [Pin a Version as Latest](pin-versions.md).
+that did nothing. The protection ends with the pin — a semver-higher upload
+clears a temporary pin before retention runs, so a version already past its
+window goes on that same pass. See [Pin a Version as Latest](pin-versions.md).

@@ -155,7 +155,8 @@ POST /api/project/{slug}/upload
 
 **Form Parameters:**
 - `archive` - Archive file (multipart/form-data)
-- `version` - Version tag (e.g., "v1.0.0", "latest")
+- `version` - Version tag (e.g., "v1.0.0")
+- `latest` - Optional: `true` pins this version as latest until a semver-higher version is uploaded, `permanent` pins it until someone moves the pin. See "Pinning on Upload" in [Pin a Version as Latest](../how-to/pin-versions.md)
 
 **Example:**
 
@@ -176,7 +177,8 @@ POST /api/upload
 **Form Parameters:**
 - `project` - Project slug
 - `archive` - Archive file (multipart/form-data)
-- `version` - Version tag (e.g., "v1.0.0", "latest")
+- `version` - Version tag (e.g., "v1.0.0")
+- `latest` - Optional: `true` pins this version as latest until a semver-higher version is uploaded, `permanent` pins it until someone moves the pin. See "Pinning on Upload" in [Pin a Version as Latest](../how-to/pin-versions.md)
 
 **Example:**
 
@@ -198,6 +200,8 @@ curl -X POST \
   "version": "v1.0.0"
 }
 ```
+
+With `latest`, the response also has `"latest": "temporary"` or `"latest": "permanent"`. An unknown `latest` value is a `400`.
 
 **Status Codes:**
 - `200 OK` - Upload successful

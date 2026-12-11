@@ -20,9 +20,18 @@ A permanent pin also exempts the version from [retention](version-retention.md):
 
 ### Temporary Pin
 
-A **temporary pin** is automatically cleared when a new version is uploaded (re-uploads of the same version do not clear it). Use this when you want to temporarily highlight a specific version but return to normal semver sorting after the next upload.
+A **temporary pin** holds until a **semver-higher** version is uploaded. Then it is cleared, and "latest" goes back to the rule above. These uploads do not clear it:
 
-A temporary pin exempts the version from [retention](version-retention.md) too, but only for as long as the pin is held: once the next upload clears it, the version is collectible again, and goes on the next pass if it is already past its retention window.
+- a branch build or any other tag that is not a version (`main`, `nightly`);
+- a lower version, such as a backport `v1.1.5` while `v1.2.0` is pinned;
+- a prerelease of the pinned version (`v1.2.0-rc2`);
+- a re-upload of any existing version.
+
+A release candidate of a *later* version (`v1.3.0-rc1`) is semver-higher and does clear it.
+
+Use this when a version should be latest now, and the next proper release should take over without anyone having to unpin.
+
+A temporary pin exempts the version from [retention](version-retention.md) too, but only for as long as the pin is held: once a higher upload clears it, the version is collectible again, and goes on the next pass if it is already past its retention window.
 
 ## Pinning a Version
 
@@ -30,6 +39,29 @@ A temporary pin exempts the version from [retention](version-retention.md) too, 
 2. Find the version you want to pin in the version list
 3. Click **Pin** for a permanent pin, or **Temp. pin** for a temporary pin
 4. The pinned version will show a **Pinned** or **Temp. latest** badge
+
+## Pinning on Upload
+
+An API upload can mark its version as latest with the `latest` form field. This is meant for pipelines; everything else is done on the project page.
+
+| `latest=` | Effect |
+|---|---|
+| `true` | Temporary pin on the uploaded version |
+| `permanent` | Permanent pin on the uploaded version |
+| *(absent)* or `false` | No change to the pin. A temporary pin is cleared if this version is semver-higher. |
+
+The field replaces whatever pin the project had, permanent or not. Any other value is refused with `400`, and nothing is stored.
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $DOCS_TOKEN" \
+  -F "archive=@docs.zip" \
+  -F "version=v1.2.0" \
+  -F "latest=true" \
+  https://docs.example.com/api/project/my-project/upload
+```
+
+Use `permanent` only if your pipeline also decides when to move the pin again. Nothing but another explicit pin moves it.
 
 ## Unpinning a Version
 

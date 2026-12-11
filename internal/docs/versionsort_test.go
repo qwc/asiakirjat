@@ -90,3 +90,23 @@ func TestSortVersionTags(t *testing.T) {
 		})
 	}
 }
+
+func TestSemverNewer(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"v1.3.0", "v1.2.0", true},
+		{"v1.2.0", "v1.2.0", false},
+		{"v1.1.5", "v1.2.0", false},
+		{"v1.2.0", "v1.2.0-rc2", true},
+		{"v1.2.0-rc2", "v1.2.0", false},
+		{"v1.0.0", "main", true},
+		{"main", "v1.0.0", false},
+		{"main", "develop", false},
+	} {
+		if got := SemverNewer(tc.a, tc.b); got != tc.want {
+			t.Errorf("SemverNewer(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+}

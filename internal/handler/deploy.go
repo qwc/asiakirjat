@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/qwc/asiakirjat/internal/database"
@@ -23,6 +24,30 @@ type deployRequest struct {
 	size       int64 // bytes of the uploaded file, for the log
 	file       io.Reader
 	isPDF      bool
+	latest     string // "", latestTemporary or latestPermanent (#159)
+}
+
+// The latest option of an API upload pins the uploaded version (#159). A
+// temporary pin holds until a semver-higher version is uploaded; a permanent
+// one until someone moves or removes it.
+const (
+	latestTemporary = "temporary"
+	latestPermanent = "permanent"
+)
+
+// parseLatestOption reads the upload's latest field. Unknown values are an
+// error rather than "no": a typo in a pipeline should fail, not silently
+// leave the old version marked as latest.
+func parseLatestOption(v string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "false", "0", "no":
+		return "", true
+	case "true", "1", "yes", latestTemporary:
+		return latestTemporary, true
+	case latestPermanent:
+		return latestPermanent, true
+	}
+	return "", false
 }
 
 // deployError is a failed upload: the status and message for the uploader,
@@ -173,8 +198,21 @@ func (h *Handler) deployVersion(ctx context.Context, req deployRequest) *deployE
 		}
 	}
 
-	// A new version ends a temporary pin.
-	if !isReupload && project.PinnedVersion != nil && !project.PinPermanent {
+	// The upload's own latest option moves the pin to it. Otherwise a
+	// temporary pin holds until a semver-higher version arrives: a branch
+	// build or a backport does not unseat it (#159).
+	switch {
+	case req.latest != "":
+		project.PinnedVersion = &tag
+		project.PinPermanent = req.latest == latestPermanent
+		if err := h.projects.Update(ctx, project); err != nil {
+			h.logger.ErrorContext(ctx, "pinning uploaded version", "error", err)
+			return &deployError{http.StatusInternalServerError,
+				"Version " + tag + " was stored, but could not be marked as latest", err}
+		}
+		h.logger.InfoContext(ctx, "version pinned", "project", slug, "version", tag,
+			"permanent", project.PinPermanent, "user", req.user.Username)
+	case project.PinnedVersion != nil && !project.PinPermanent && docs.SemverNewer(tag, *project.PinnedVersion):
 		project.PinnedVersion = nil
 		if err := h.projects.Update(ctx, project); err != nil {
 			h.logger.ErrorContext(ctx, "clearing temporary pin", "error", err)
