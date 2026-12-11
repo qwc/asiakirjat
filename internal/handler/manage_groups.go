@@ -99,24 +99,48 @@ func (h *Handler) groupToManage(ctx context.Context, g *database.AccessGroup) (m
 
 var errMemberOwnedByConfig = errors.New("owned by config.yaml")
 
-// syncGroupMembers makes the API-owned members of a group exactly want. It
-// checks for conflicts before writing anything, so a refused request leaves
-// the group as it was.
-func (h *Handler) syncGroupMembers(ctx context.Context, groupID int64, want []memberKey) (string, error) {
+// groupMembersByKey indexes a group's member rows by subject.
+func (h *Handler) groupMembersByKey(ctx context.Context, groupID int64) (map[memberKey]database.AccessGroupMember, error) {
 	existing, err := h.accessGroups.ListMembers(ctx, groupID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	have := make(map[memberKey]database.AccessGroupMember, len(existing))
 	for _, m := range existing {
 		have[memberKey{m.SubjectType, m.SubjectIdentifier}] = m
 	}
-	wanted := make(map[memberKey]bool, len(want))
+	return have, nil
+}
+
+// configOwnedMember names the first declared member that config.yaml owns,
+// so a request can be refused before anything about the group is written.
+func (h *Handler) configOwnedMember(ctx context.Context, groupID int64, want []memberKey) (string, error) {
+	have, err := h.groupMembersByKey(ctx, groupID)
+	if err != nil {
+		return "", err
+	}
 	for _, k := range want {
-		wanted[k] = true
 		if m, ok := have[k]; ok && m.Source == database.GrantSourceConfig {
 			return k.identifier, errMemberOwnedByConfig
 		}
+	}
+	return "", nil
+}
+
+// syncGroupMembers makes the API-owned members of a group exactly want. It
+// checks for conflicts before writing anything, so a refused request leaves
+// the members as they were.
+func (h *Handler) syncGroupMembers(ctx context.Context, groupID int64, want []memberKey) (string, error) {
+	if who, err := h.configOwnedMember(ctx, groupID, want); err != nil {
+		return who, err
+	}
+	have, err := h.groupMembersByKey(ctx, groupID)
+	if err != nil {
+		return "", err
+	}
+	wanted := make(map[memberKey]bool, len(want))
+	for _, k := range want {
+		wanted[k] = true
 	}
 
 	for _, k := range want {
@@ -223,6 +247,11 @@ func (h *Handler) handleManageUpdateGroup(w http.ResponseWriter, r *http.Request
 		h.jsonError(w, "another access group already has that name", http.StatusConflict)
 		return
 	}
+	// Refuse before the rename is written, not halfway through.
+	if who, err := h.configOwnedMember(ctx, group.ID, members); err != nil {
+		h.memberSyncError(w, r, group, who, err)
+		return
+	}
 	group.Name = name
 	group.Description = strings.TrimSpace(req.Description)
 	if err := h.accessGroups.Update(ctx, group); err != nil {
@@ -298,20 +327,24 @@ func (h *Handler) handleManageReleaseGroup(w http.ResponseWriter, r *http.Reques
 func (h *Handler) applyGroupMembers(w http.ResponseWriter, r *http.Request, group *database.AccessGroup, members []memberKey, managedBy *string) bool {
 	ctx := r.Context()
 	who, err := h.syncGroupMembers(ctx, group.ID, members)
-	if errors.Is(err, errMemberOwnedByConfig) {
-		h.jsonError(w, "member "+who+" is declared in config.yaml; remove it there first", http.StatusConflict)
-		return false
-	}
 	if err == nil {
 		err = h.accessGroups.SetManagedBy(ctx, group.ID, managedBy)
 	}
 	if err != nil {
-		h.logger.ErrorContext(ctx, "writing access group via management API", "group_id", group.ID, "error", err)
-		h.jsonError(w, "Failed to write access group members", http.StatusInternalServerError)
+		h.memberSyncError(w, r, group, who, err)
 		return false
 	}
 	group.ManagedBy = managedBy
 	return true
+}
+
+func (h *Handler) memberSyncError(w http.ResponseWriter, r *http.Request, group *database.AccessGroup, who string, err error) {
+	if errors.Is(err, errMemberOwnedByConfig) {
+		h.jsonError(w, "member "+who+" is declared in config.yaml; remove it there first", http.StatusConflict)
+		return
+	}
+	h.logger.ErrorContext(r.Context(), "writing access group via management API", "group_id", group.ID, "error", err)
+	h.jsonError(w, "Failed to write access group members", http.StatusInternalServerError)
 }
 
 func (h *Handler) writeManageGroup(w http.ResponseWriter, r *http.Request, code int, group *database.AccessGroup) {
