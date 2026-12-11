@@ -23,6 +23,7 @@ Step-by-step guides for common tasks:
 - [Pin a Version as Latest](how-to/pin-versions.md)
 - [Version Retention](how-to/version-retention.md)
 - [CI/CD Integration](how-to/ci-cd-integration.md)
+- [Deploy on Kubernetes with Terraform](how-to/deploy-kubernetes.md)
 
 ## Reference
 
