@@ -106,3 +106,61 @@ func TestWebUIKeepsManagedObjectsReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// The pages say what is managed and offer no control the server would refuse.
+func TestWebUIShowsManagedObjects(t *testing.T) {
+	app := setupTestApp(t)
+	ctx := t.Context()
+	token := manageToken(t, app, "admin", nil, "manage")
+	seedAdmin(t, app)
+	cookies := loginUser(t, app, "admin", "admin123")
+	robot := &database.User{Username: "ci-bot", AuthSource: "robot", Role: "viewer", IsRobot: true}
+	if err := app.handler.users.Create(ctx, robot); err != nil {
+		t.Fatal(err)
+	}
+	create := func(path, body string) string {
+		t.Helper()
+		code, resp := manageDo(t, app, "POST", path, token, body)
+		if code != http.StatusCreated {
+			t.Fatalf("POST %s: %d %s", path, code, resp)
+		}
+		return resp
+	}
+	org := decodeManageOrg(t, create("/api/manage/orgs", `{"name":"Platform","slug":"platform","managed_by":"terraform"}`))
+	project := decodeManageProject(t, create("/api/manage/projects", `{"slug":"handbook","managed_by":"terraform"}`))
+	group := decodeManageGroup(t, create("/api/manage/groups", `{"name":"Writers","managed_by":"terraform","members":[{"type":"user","identifier":"alice"}]}`))
+	create("/api/manage/grants", fmt.Sprintf(`{"group_id":%d,"project_id":%d,"role":"viewer"}`, group.ID, project.ID))
+	create("/api/manage/grants", fmt.Sprintf(`{"group_id":%d,"org_id":%d,"role":"viewer"}`, group.ID, org.ID))
+	robotGrant := decodeManageGrant(t, create("/api/manage/grants", fmt.Sprintf(`{"user":"ci-bot","project_id":%d,"role":"editor"}`, project.ID)))
+	members, _ := app.handler.accessGroups.ListMembers(ctx, group.ID)
+	id := func(n int64) string { return strconv.FormatInt(n, 10) }
+
+	for _, page := range []struct {
+		path    string
+		want    []string
+		without []string
+	}{
+		{"/admin/projects", []string{"managed by terraform"}, []string{"/admin/projects/handbook/delete"}},
+		{"/admin/projects/handbook/edit", []string{"Managed by <strong>terraform</strong>", "disabled"}, []string{"Save Changes", "/grants/revoke"}},
+		{"/admin/orgs", []string{"managed by terraform"}, []string{"/admin/orgs/" + id(org.ID) + "/delete", "/admin/orgs/access/"}},
+		{"/admin/access-groups", []string{"managed by terraform"}, []string{
+			"/admin/access-groups/" + id(group.ID) + "/delete", "/admin/access-groups/members/" + id(members[0].ID) + "/delete"}},
+		{"/admin/robots", []string{">managed<"}, []string{"/admin/robots/grants/" + id(robotGrant.ID) + "/revoke"}},
+	} {
+		status, body := adminGet(t, app, cookies, page.path)
+		if status != http.StatusOK {
+			t.Errorf("%s: status %d", page.path, status)
+			continue
+		}
+		for _, s := range page.want {
+			if !strings.Contains(body, s) {
+				t.Errorf("%s: expected %q", page.path, s)
+			}
+		}
+		for _, s := range page.without {
+			if strings.Contains(body, s) {
+				t.Errorf("%s: offers %q for a managed object", page.path, s)
+			}
+		}
+	}
+}

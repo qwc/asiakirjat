@@ -20,6 +20,8 @@ type robotGrantView struct {
 	Scope string // "organization" or "project"
 	Name  string
 	Role  string
+	// Managed marks a grant the management API owns.
+	Managed bool
 }
 
 type robotTokenView struct {
@@ -89,11 +91,11 @@ func (h *Handler) renderRobots(w http.ResponseWriter, r *http.Request, newToken 
 			switch {
 			case g.OrgID != nil:
 				grantViews = append(grantViews, robotGrantView{
-					ID: g.ID, Scope: "organization", Name: orgNames[*g.OrgID], Role: g.Role,
+					ID: g.ID, Scope: "organization", Name: orgNames[*g.OrgID], Role: g.Role, Managed: g.Source == database.GrantSourceAPI,
 				})
 			case g.ProjectID != nil:
 				grantViews = append(grantViews, robotGrantView{
-					ID: g.ID, Scope: "project", Name: projectNames[*g.ProjectID], Role: g.Role,
+					ID: g.ID, Scope: "project", Name: projectNames[*g.ProjectID], Role: g.Role, Managed: g.Source == database.GrantSourceAPI,
 				})
 			}
 		}

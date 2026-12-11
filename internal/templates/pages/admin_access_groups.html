@@ -44,14 +44,17 @@
     <details class="access-card" data-filter-text="{{lower .Group.Name}} {{lower .Group.Description}}">
         <summary class="access-card-summary">
             <h2 class="access-card-name">{{.Group.Name}}</h2>
+            {{template "managed_badge" .Group.ManagedBy}}
             <span class="access-card-count">{{.GrantCount}} grant{{if ne .GrantCount 1}}s{{end}}</span>
             <span class="access-card-edit"><span class="access-card-edit-open">Edit</span><span class="access-card-edit-close">Close</span></span>
             {{if .Group.Description}}<span class="access-card-desc">{{.Group.Description}}</span>{{end}}
         </summary>
 
         <div class="access-card-body">
+            {{template "managed_notice" .Group.ManagedBy}}
             <form method="POST" action="{{url "/admin/access-groups/"}}{{.Group.ID}}/edit">
                 {{template "csrf_field" $.CSRFToken}}
+                <fieldset class="plain-fieldset" {{if .Group.ManagedBy}}disabled{{end}}>
                 <div class="form-row">
                     <div class="form-group">
                         <label>Name</label>
@@ -61,8 +64,9 @@
                         <label>Description</label>
                         <input type="text" name="description" value="{{.Group.Description}}">
                     </div>
-                    <button type="submit" class="btn btn-secondary">Save</button>
+                    {{if not .Group.ManagedBy}}<button type="submit" class="btn btn-secondary">Save</button>{{end}}
                 </div>
+                </fieldset>
             </form>
 
             {{if .Members}}
@@ -76,11 +80,13 @@
                         <td><span class="badge badge-{{.SubjectType}}">{{.SubjectType}}</span></td>
                         <td class="group-id">{{.SubjectIdentifier}}</td>
                         <td>
+                            {{if eq .Source "api"}}{{template "managed_row"}}{{else}}
                             <form method="POST" action="{{url "/admin/access-groups/members/"}}{{.ID}}/delete" class="inline-form"
                                 onsubmit="return confirm('Remove this member from the group?')">
                                 {{template "csrf_field" $.CSRFToken}}
                                 <button type="submit" class="btn btn-small btn-danger">Remove</button>
                             </form>
+                            {{end}}
                         </td>
                     </tr>
                     {{end}}
@@ -110,11 +116,13 @@
                 </div>
             </form>
 
+            {{if not .Group.ManagedBy}}
             <form method="POST" action="{{url "/admin/access-groups/"}}{{.Group.ID}}/delete" class="inline-form"
                 onsubmit="return confirm('Delete this group? Every grant that uses it is revoked.')">
                 {{template "csrf_field" $.CSRFToken}}
                 <button type="submit" class="btn btn-small btn-danger">Delete Group</button>
             </form>
+            {{end}}
         </div>
     </details>
     {{else}}

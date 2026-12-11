@@ -1,0 +1,5 @@
+{{/* Marks for what the management API manages (#198). The UI shows such
+     objects read-only; the server refuses changes to them either way. */}}
+{{define "managed_badge"}}{{if .}}<span class="info-badge" title="Managed outside Asiakirjat. Contact your administrator to change it.">managed by {{deref .}}</span>{{end}}{{end}}
+{{define "managed_notice"}}{{if .}}<div class="flash flash-warning">Managed by <strong>{{deref .}}</strong>. Its settings are read-only here; contact your administrator to change them.</div>{{end}}{{end}}
+{{define "managed_row"}}<span class="info-badge" title="Managed through the management API. Contact your administrator to change it.">managed</span>{{end}}

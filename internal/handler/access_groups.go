@@ -214,6 +214,9 @@ type grantView struct {
 	Kind    string // "group" or "user"
 	Subject string
 	Role    string
+	// Managed marks a grant the management API owns; the UI shows it
+	// without a revoke button.
+	Managed bool
 }
 
 // grantViews resolves a set of grants into displayable rows, naming the group
@@ -227,13 +230,13 @@ func (h *Handler) grantViews(ctx context.Context, grants []database.AccessGrant)
 			if group, err := h.accessGroups.GetByID(ctx, *g.GroupID); err == nil {
 				name = group.Name
 			}
-			views = append(views, grantView{ID: g.ID, Kind: "group", Subject: name, Role: g.Role})
+			views = append(views, grantView{ID: g.ID, Kind: "group", Subject: name, Role: g.Role, Managed: g.Source == database.GrantSourceAPI})
 		case g.UserID != nil:
 			name := "(deleted user)"
 			if user, err := h.users.GetByID(ctx, *g.UserID); err == nil {
 				name = user.Username
 			}
-			views = append(views, grantView{ID: g.ID, Kind: "user", Subject: name, Role: g.Role})
+			views = append(views, grantView{ID: g.ID, Kind: "user", Subject: name, Role: g.Role, Managed: g.Source == database.GrantSourceAPI})
 		}
 	}
 	return views
