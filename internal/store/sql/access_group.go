@@ -103,6 +103,15 @@ func (s *AccessGroupStore) ListMembers(ctx context.Context, groupID int64) ([]da
 	return members, nil
 }
 
+func (s *AccessGroupStore) GetMember(ctx context.Context, memberID int64) (*database.AccessGroupMember, error) {
+	var member database.AccessGroupMember
+	query := `SELECT * FROM access_group_members WHERE id = ?`
+	if err := s.db.GetContext(ctx, &member, s.db.Rebind(query), memberID); err != nil {
+		return nil, fmt.Errorf("getting access group member: %w", err)
+	}
+	return &member, nil
+}
+
 // AddMember validates the subject kind at store entry rather than trusting the
 // caller — the same rule audit L-1/L-7 established for the tables this
 // replaces.

@@ -277,6 +277,10 @@ func (h *Handler) handleAdminUpdateProject(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
+	if project.ManagedBy != nil {
+		h.projectAccessError(w, r, slug, managedRefusal("project", project.ManagedBy))
+		return
+	}
 
 	newSlug := r.FormValue("slug")
 	if !validation.IsValidSlug(newSlug) {
@@ -429,6 +433,10 @@ func (h *Handler) handleAdminDeleteProject(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
+	if project.ManagedBy != nil {
+		h.projectAccessError(w, r, slug, managedRefusal("project", project.ManagedBy))
+		return
+	}
 
 	if err := h.removeProject(ctx, project); err != nil {
 		h.logger.ErrorContext(ctx, "deleting project", "error", err)
@@ -520,9 +528,8 @@ func (h *Handler) handleAdminGrantProjectAccess(w http.ResponseWriter, r *http.R
 	}
 	grant.ProjectID = &project.ID
 
-	if err := h.accessGrants.Grant(ctx, grant); err != nil {
-		h.logger.ErrorContext(ctx, "granting project access", "project", slug, "error", err)
-		h.projectAccessError(w, r, slug, "Could not grant that access.")
+	if problem := h.uiGrant(ctx, grant); problem != "" {
+		h.projectAccessError(w, r, slug, problem)
 		return
 	}
 	h.redirect(w, r, "/admin/projects/"+slug+"/edit?msg=granted", http.StatusSeeOther)
@@ -553,7 +560,7 @@ func (h *Handler) handleAdminRevokeProjectAccess(w http.ResponseWriter, r *http.
 
 	// The form names a grant by id; only one on this project may go, or the
 	// admin of one project could revoke access to any other.
-	if _, problem := h.grantInScope(ctx, grantID, func(g *database.AccessGrant) bool {
+	if problem := h.revocableGrant(ctx, grantID, func(g *database.AccessGrant) bool {
 		return g.ProjectID != nil && *g.ProjectID == project.ID
 	}); problem != "" {
 		h.projectAccessError(w, r, slug, problem)

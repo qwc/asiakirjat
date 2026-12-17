@@ -152,6 +152,7 @@ type AccessGroupStore interface {
 	SetManagedBy(ctx context.Context, id int64, managedBy *string) error
 
 	ListMembers(ctx context.Context, groupID int64) ([]database.AccessGroupMember, error)
+	GetMember(ctx context.Context, memberID int64) (*database.AccessGroupMember, error)
 	ListMembersBySource(ctx context.Context, source string) ([]database.AccessGroupMember, error)
 	AddMember(ctx context.Context, m *database.AccessGroupMember) error
 	RemoveMember(ctx context.Context, memberID int64) error

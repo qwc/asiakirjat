@@ -107,6 +107,10 @@ func (h *Handler) handleAdminUpdateOrg(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Organization not found", http.StatusNotFound)
 		return
 	}
+	if org.ManagedBy != nil {
+		h.orgError(w, r, managedRefusal("organization", org.ManagedBy))
+		return
+	}
 
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
@@ -155,6 +159,10 @@ func (h *Handler) handleAdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid organization", http.StatusBadRequest)
 		return
 	}
+	if org, err := h.orgs.GetByID(ctx, id); err == nil && org.ManagedBy != nil {
+		h.orgError(w, r, managedRefusal("organization", org.ManagedBy))
+		return
+	}
 	if err := h.orgs.Delete(ctx, id); err != nil {
 		h.logger.WarnContext(ctx, "deleting org", "org_id", id, "error", err)
 		h.orgError(w, r, "Could not delete that organization: "+err.Error())
@@ -179,9 +187,8 @@ func (h *Handler) handleAdminGrantOrgAccess(w http.ResponseWriter, r *http.Reque
 	}
 	grant.OrgID = &id
 
-	if err := h.accessGrants.Grant(ctx, grant); err != nil {
-		h.logger.ErrorContext(ctx, "granting org access", "org_id", id, "error", err)
-		h.orgError(w, r, "Could not grant that access.")
+	if problem := h.uiGrant(ctx, grant); problem != "" {
+		h.orgError(w, r, problem)
 		return
 	}
 	h.redirect(w, r, "/admin/orgs?msg=granted", http.StatusSeeOther)
@@ -193,6 +200,11 @@ func (h *Handler) handleAdminRevokeOrgAccess(w http.ResponseWriter, r *http.Requ
 	grantID, err := strconv.ParseInt(r.PathValue("grantID"), 10, 64)
 	if err != nil {
 		http.Error(w, "Invalid grant", http.StatusBadRequest)
+		return
+	}
+
+	if problem := h.revocableGrant(ctx, grantID, func(g *database.AccessGrant) bool { return g.OrgID != nil }); problem != "" {
+		h.orgError(w, r, problem)
 		return
 	}
 

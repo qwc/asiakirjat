@@ -1262,3 +1262,12 @@ mark.search-highlight {
     border-radius: 2px;
     box-shadow: 0 0 0 1px #fde047;
 }
+
+/* A form whose fields are disabled together, e.g. the settings of an
+   object managed outside Asiakirjat (#198). No frame of its own. */
+.plain-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}

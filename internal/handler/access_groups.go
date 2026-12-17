@@ -96,6 +96,10 @@ func (h *Handler) handleAdminUpdateAccessGroup(w http.ResponseWriter, r *http.Re
 		http.Error(w, "Group not found", http.StatusNotFound)
 		return
 	}
+	if group.ManagedBy != nil {
+		h.accessGroupError(w, r, managedRefusal("access group", group.ManagedBy))
+		return
+	}
 
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
@@ -119,6 +123,10 @@ func (h *Handler) handleAdminDeleteAccessGroup(w http.ResponseWriter, r *http.Re
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "Invalid group", http.StatusBadRequest)
+		return
+	}
+	if group, err := h.accessGroups.GetByID(ctx, id); err == nil && group.ManagedBy != nil {
+		h.accessGroupError(w, r, managedRefusal("access group", group.ManagedBy))
 		return
 	}
 	if err := h.accessGroups.Delete(ctx, id); err != nil {
@@ -169,6 +177,10 @@ func (h *Handler) handleAdminDeleteAccessGroupMember(w http.ResponseWriter, r *h
 		http.Error(w, "Invalid member", http.StatusBadRequest)
 		return
 	}
+	if member, err := h.accessGroups.GetMember(ctx, memberID); err == nil && member.Source == database.GrantSourceAPI {
+		h.accessGroupError(w, r, apiMemberRefusal)
+		return
+	}
 	if err := h.accessGroups.RemoveMember(ctx, memberID); err != nil {
 		h.logger.ErrorContext(ctx, "removing access group member", "member_id", memberID, "error", err)
 		h.accessGroupError(w, r, "Could not remove that member.")
@@ -202,6 +214,9 @@ type grantView struct {
 	Kind    string // "group" or "user"
 	Subject string
 	Role    string
+	// Managed marks a grant the management API owns; the UI shows it
+	// without a revoke button.
+	Managed bool
 }
 
 // grantViews resolves a set of grants into displayable rows, naming the group
@@ -215,13 +230,13 @@ func (h *Handler) grantViews(ctx context.Context, grants []database.AccessGrant)
 			if group, err := h.accessGroups.GetByID(ctx, *g.GroupID); err == nil {
 				name = group.Name
 			}
-			views = append(views, grantView{ID: g.ID, Kind: "group", Subject: name, Role: g.Role})
+			views = append(views, grantView{ID: g.ID, Kind: "group", Subject: name, Role: g.Role, Managed: g.Source == database.GrantSourceAPI})
 		case g.UserID != nil:
 			name := "(deleted user)"
 			if user, err := h.users.GetByID(ctx, *g.UserID); err == nil {
 				name = user.Username
 			}
-			views = append(views, grantView{ID: g.ID, Kind: "user", Subject: name, Role: g.Role})
+			views = append(views, grantView{ID: g.ID, Kind: "user", Subject: name, Role: g.Role, Managed: g.Source == database.GrantSourceAPI})
 		}
 	}
 	return views

@@ -48,14 +48,17 @@
     <details class="access-card" data-filter-text="{{lower .Org.Name}} {{lower .Org.Slug}} {{lower .Org.Description}}">
         <summary class="access-card-summary">
             <h2 class="access-card-name">{{.Org.Name}}</h2>
+            {{template "managed_badge" .Org.ManagedBy}}
             <span class="access-card-count">{{.ProjectCount}} project{{if ne .ProjectCount 1}}s{{end}}</span>
             <span class="access-card-edit"><span class="access-card-edit-open">Edit</span><span class="access-card-edit-close">Close</span></span>
             {{if .Org.Description}}<span class="access-card-desc">{{.Org.Description}}</span>{{end}}
         </summary>
 
         <div class="access-card-body">
+            {{template "managed_notice" .Org.ManagedBy}}
             <form method="POST" action="{{url "/admin/orgs/"}}{{.Org.ID}}/edit">
                 {{template "csrf_field" $.CSRFToken}}
+                <fieldset class="plain-fieldset" {{if .Org.ManagedBy}}disabled{{end}}>
                 <div class="form-row">
                     <div class="form-group">
                         <label>Name</label>
@@ -77,9 +80,10 @@
                         <input type="number" name="retention_days" min="0"
                             value="{{if .Org.RetentionDays}}{{.Org.RetentionDays}}{{end}}" placeholder="{{$.InstanceRetention}}">
                     </div>
-                    <button type="submit" class="btn btn-secondary">Save</button>
+                    {{if not .Org.ManagedBy}}<button type="submit" class="btn btn-secondary">Save</button>{{end}}
                 </div>
                 <small class="hint-text">Retention defaults for this organization's projects. A project's own setting wins; empty here inherits the instance default. 0 days keeps everything.</small>
+                </fieldset>
             </form>
 
             <h3>Who can reach every project in this organization</h3>
@@ -95,11 +99,13 @@
                         <td>{{.Subject}}</td>
                         <td>{{.Role}}</td>
                         <td>
+                            {{if .Managed}}{{template "managed_row"}}{{else}}
                             <form method="POST" action="{{url "/admin/orgs/access/"}}{{.ID}}/revoke" class="inline-form"
                                 onsubmit="return confirm('Revoke this access?')">
                                 {{template "csrf_field" $.CSRFToken}}
                                 <button type="submit" class="btn btn-small btn-danger">Revoke</button>
                             </form>
+                            {{end}}
                         </td>
                     </tr>
                     {{end}}
@@ -136,11 +142,13 @@
                 </div>
             </form>
 
+            {{if not .Org.ManagedBy}}
             <form method="POST" action="{{url "/admin/orgs/"}}{{.Org.ID}}/delete" class="inline-form"
                 onsubmit="return confirm('Delete this organization?')">
                 {{template "csrf_field" $.CSRFToken}}
                 <button type="submit" class="btn btn-small btn-danger">Delete</button>
             </form>
+            {{end}}
         </div>
     </details>
     {{end}}

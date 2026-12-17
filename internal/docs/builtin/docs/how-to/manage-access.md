@@ -122,6 +122,11 @@ To manage access from a tool such as Terraform instead, use the
 grants it writes the same way: config's, the API's and those added in the UI
 sit side by side, and each owner changes only its own.
 
+What the Management API manages is read-only on these pages: it carries a
+**managed by** badge, or **managed** next to a grant or member, and has no
+Save, Delete, Revoke or Remove button. Ask whoever runs the tool, such as
+Terraform, to change it.
+
 Two older keys are retired. `auth.ldap.project_groups` and
 `auth.oauth2.project_groups` are still applied, translated into a group plus a
 grant, and warn at startup. `access.private` is **not** applied: it granted
