@@ -41,7 +41,7 @@ There are three inputs, applied in this order:
 
 1. `config_yaml`: the contents of `config.yaml`, for everything that is not a secret.
 2. `env`: plain environment variables. They override the file.
-3. `secret_env`: environment variables stored in a Secret. Use it for `ASIAKIRJAT_ADMIN_PASSWORD`, `ASIAKIRJAT_LDAP_BIND_PASSWORD`, `ASIAKIRJAT_OAUTH2_CLIENT_SECRET`, and `ASIAKIRJAT_DB_DSN` when it holds a password.
+3. `secret_env`: environment variables stored in a Secret. Use it for `ASIAKIRJAT_ADMIN_PASSWORD`, `ASIAKIRJAT_LDAP_BIND_PASSWORD`, `ASIAKIRJAT_OAUTH2_CLIENT_SECRET`, `ASIAKIRJAT_MANAGEMENT_TOKEN` (the token for the [Management API](../reference/management-api.md)), and `ASIAKIRJAT_DB_DSN` when it holds a password.
 
 The names are listed in [Configuration](../reference/configuration.md). Every setting except the list-valued ones (`access`, `project_groups`) has one.
 

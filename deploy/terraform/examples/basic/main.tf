@@ -38,6 +38,12 @@ variable "ldap_bind_password" {
   sensitive = true
 }
 
+variable "management_token" {
+  description = "Token for the management API, at least 32 characters, e.g. from openssl rand -hex 32. Lets Terraform manage the instance's contents without anyone signing in."
+  type        = string
+  sensitive   = true
+}
+
 module "asiakirjat" {
   source = "../.."
   # From outside this repository:
@@ -72,6 +78,7 @@ module "asiakirjat" {
   secret_env = {
     ASIAKIRJAT_ADMIN_PASSWORD     = var.admin_password
     ASIAKIRJAT_LDAP_BIND_PASSWORD = var.ldap_bind_password
+    ASIAKIRJAT_MANAGEMENT_TOKEN   = var.management_token
   }
 
   ingress = {
