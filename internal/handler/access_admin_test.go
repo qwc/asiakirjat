@@ -444,3 +444,35 @@ func between(s, start, end string) string {
 	}
 	return rest[:j]
 }
+
+// A project's grant form is open to whoever manages that project, so revoking
+// through it must only reach that project's grants. Otherwise the admin of
+// one project could revoke anyone's access to any other by changing the id.
+func TestProjectRevokeStaysOnItsProject(t *testing.T) {
+	app := setupTestApp(t)
+	ctx := context.Background()
+
+	owner := seedViewer(t, app, "owner")
+	owner.Role = "editor"
+	if err := app.handler.users.Update(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+	reader := seedViewer(t, app, "reader")
+	mine := seedProject(t, app, "mine", "Mine", false)
+	theirs := seedProject(t, app, "theirs", "Theirs", false)
+	grantRole(t, app, mine.ID, owner.ID, "admin")
+	grantRole(t, app, theirs.ID, reader.ID, "viewer")
+	grants, _ := app.handler.accessGrants.ListByProject(ctx, theirs.ID)
+	if len(grants) != 1 {
+		t.Fatalf("expected one grant on theirs, got %v", grants)
+	}
+
+	cookies := loginUser(t, app, "owner", "viewer123")
+	form := url.Values{}
+	form.Set("grant_id", strconv.FormatInt(grants[0].ID, 10))
+	adminPost(t, app, cookies, "/admin/projects/mine/grants/revoke", form)
+
+	if !app.handler.resolver.CanView(ctx, reader, theirs) {
+		t.Error("the admin of one project revoked a grant on another")
+	}
+}

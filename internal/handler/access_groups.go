@@ -227,6 +227,17 @@ func (h *Handler) grantViews(ctx context.Context, grants []database.AccessGrant)
 	return views
 }
 
+// grantInScope loads a grant a UI form names by id and checks that it belongs
+// to the page's scope. A grant elsewhere is reported as missing rather than
+// forbidden: its existence is not the requester's business.
+func (h *Handler) grantInScope(ctx context.Context, grantID int64, inScope func(*database.AccessGrant) bool) (*database.AccessGrant, string) {
+	grant, err := h.accessGrants.GetByID(ctx, grantID)
+	if err != nil || grant == nil || !inScope(grant) {
+		return nil, "That grant no longer exists."
+	}
+	return grant, ""
+}
+
 // grantFromForm builds a grant from an admin form's subject fields. scope is
 // applied by the caller, which knows whether it is granting on a project or
 // an org.

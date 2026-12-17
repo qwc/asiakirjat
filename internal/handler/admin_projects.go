@@ -551,6 +551,15 @@ func (h *Handler) handleAdminRevokeProjectAccess(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// The form names a grant by id; only one on this project may go, or the
+	// admin of one project could revoke access to any other.
+	if _, problem := h.grantInScope(ctx, grantID, func(g *database.AccessGrant) bool {
+		return g.ProjectID != nil && *g.ProjectID == project.ID
+	}); problem != "" {
+		h.projectAccessError(w, r, slug, problem)
+		return
+	}
+
 	removed, err := h.accessGrants.Revoke(ctx, grantID)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "revoking project access", "project", slug, "grant_id", grantID, "error", err)
